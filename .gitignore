@@ -426,3 +426,25 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# OpenGL project
+x64/
+x86/
+Win32/
+*.[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]/
+*.exe
+*.pdb
+*.iobj
+*.ipdb
+*.ilk
+*.obj
+*.idb
+*.tlog
+*.recipe
+*.dt.d.json
+*.dt.module.json
+*.command
+*.vcxproj.user
+!lib/
+!lib/*.lib
+!lib/*.dll
