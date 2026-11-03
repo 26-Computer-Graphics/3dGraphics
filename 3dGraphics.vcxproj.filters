@@ -21,9 +21,51 @@
     <ClCompile Include="glad.c">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Geometry.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ShaderProgram.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Primitives.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Torquetum.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="lute.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="CelestialGlobe.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ShaderManager.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="InitShader.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Geometry.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ShaderProgram.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Primitives.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Torquetum.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="lute.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="CelestialGlobe.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ShaderManager.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
@@ -32,6 +74,24 @@
       <Filter>Shader Files</Filter>
     </None>
     <None Include="fshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="torquetum_mesh_vshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="torquetum_mesh_fshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="lute_mesh_vshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="lute_mesh_fshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="celestialglobe_mesh_vshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="celestialglobe_mesh_fshader.glsl">
       <Filter>Shader Files</Filter>
     </None>
   </ItemGroup>

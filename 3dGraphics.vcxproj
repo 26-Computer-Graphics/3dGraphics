@@ -88,13 +88,33 @@
   <ItemGroup>
     <ClCompile Include="glad.c" />
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="Geometry.cpp" />
+    <ClCompile Include="ShaderProgram.cpp" />
+    <ClCompile Include="Primitives.cpp" />
+    <ClCompile Include="Torquetum.cpp" />
+    <ClCompile Include="lute.cpp" />
+    <ClCompile Include="CelestialGlobe.cpp" />
+    <ClCompile Include="ShaderManager.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="InitShader.h" />
+    <ClInclude Include="Geometry.h" />
+    <ClInclude Include="ShaderProgram.h" />
+    <ClInclude Include="Primitives.h" />
+    <ClInclude Include="Torquetum.h" />
+    <ClInclude Include="lute.h" />
+    <ClInclude Include="CelestialGlobe.h" />
+    <ClInclude Include="ShaderManager.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="fshader.glsl" />
     <None Include="vshader.glsl" />
+    <None Include="torquetum_mesh_vshader.glsl" />
+    <None Include="torquetum_mesh_fshader.glsl" />
+    <None Include="lute_mesh_vshader.glsl" />
+    <None Include="lute_mesh_fshader.glsl" />
+    <None Include="celestialglobe_mesh_vshader.glsl" />
+    <None Include="celestialglobe_mesh_fshader.glsl" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
