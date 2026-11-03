@@ -1,26 +1,35 @@
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
-#include "InitShader.h"
 #include <iostream>
-#include <vector>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include "ShaderManager.h"
+#include "Torquetum.h"
+#include "lute.h"
+#include "CelestialGlobe.h"
 
 int SCR_WIDTH = 800;
 int SCR_HEIGHT = 600;
 
-std::vector<glm::vec4> points;
-std::vector<glm::vec4> colors;
-int NumVertices = 0;
+ShaderManager shaders;
+Torquetum torq;
+Lute lute;
+CelestialGlobe globe;
 
-GLuint program;
-GLuint vao, vbo;
-GLuint modelLoc, viewLoc, projectionLoc;
+glm::vec3 atPoint(0.0f, 0.1f, 0.0f);
+float camYaw = 7.0f;
+float camPitch = 8.0f;
+float camDist = 3.5f;
+
+const float ROT_STEP = 3.0f;
+const float ZOOM_STEP = 1.1f;
+const float MIN_PITCH = -85.0f, MAX_PITCH = 85.0f;
+const float MIN_DIST = 1.0f, MAX_DIST = 8.0f;
 
 void init();
-void updateBuffer();
 void display();
+glm::vec3 eyePosition();
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 void keyboard_callback(GLFWwindow* window, int key, int scancode, int action, int mods);
@@ -60,78 +69,75 @@ int main(int argc, char** argv)
 		glfwPollEvents();
 	}
 
-	glDeleteBuffers(1, &vbo);
-	glDeleteVertexArrays(1, &vao);
-	glDeleteProgram(program);
+	shaders.release();
 	glfwTerminate();
 	return 0;
 }
 
 void init()
 {
-	glGenVertexArrays(1, &vao);
-	glBindVertexArray(vao);
+	shaders.init();
 
-	glGenBuffers(1, &vbo);
-	glBindBuffer(GL_ARRAY_BUFFER, vbo);
+	torq.init();
+	torq.modelTransform = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -0.35f, 0.0f));
 
-	program = InitShader("vshader.glsl", "fshader.glsl");
-	glUseProgram(program);
+	lute.init();
+	lute.position = glm::vec3(1.0f, -0.35f, 0.0f);
+	lute.size = 0.4f;
 
-	updateBuffer();
-
-	modelLoc = glGetUniformLocation(program, "model");
-	viewLoc = glGetUniformLocation(program, "view");
-	projectionLoc = glGetUniformLocation(program, "projection");
+	globe.init();
+	globe.setTransform(glm::vec3(-1.0f, 0.0f, 0.0f), 0.45f);
 
 	glEnable(GL_DEPTH_TEST);
-	glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-}
-
-void updateBuffer()
-{
-	NumVertices = (int)points.size();
-	GLsizeiptr pointsSize = points.size() * sizeof(glm::vec4);
-	GLsizeiptr colorsSize = colors.size() * sizeof(glm::vec4);
-
-	glBindVertexArray(vao);
-	glBindBuffer(GL_ARRAY_BUFFER, vbo);
-	glBufferData(GL_ARRAY_BUFFER, pointsSize + colorsSize, NULL, GL_DYNAMIC_DRAW);
-	glBufferSubData(GL_ARRAY_BUFFER, 0, pointsSize, points.data());
-	glBufferSubData(GL_ARRAY_BUFFER, pointsSize, colorsSize, colors.data());
-
-	GLuint vPosition = glGetAttribLocation(program, "vPosition");
-	glEnableVertexAttribArray(vPosition);
-	glVertexAttribPointer(vPosition, 4, GL_FLOAT, GL_FALSE, 0, BUFFER_OFFSET(0));
-
-	GLuint vColor = glGetAttribLocation(program, "vColor");
-	glEnableVertexAttribArray(vColor);
-	glVertexAttribPointer(vColor, 4, GL_FLOAT, GL_FALSE, 0, BUFFER_OFFSET(pointsSize));
+	glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
 }
 
 void display()
 {
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-	glm::mat4 modelMat(1.0f);
-	glm::mat4 viewMat(1.0f);
-	glm::mat4 projMat(1.0f);
+	glm::mat4 viewMat = glm::lookAt(eyePosition(), atPoint, glm::vec3(0.0f, 1.0f, 0.0f));
+	glm::mat4 projMat = glm::perspective(glm::radians(45.0f), (float)SCR_WIDTH / (float)SCR_HEIGHT, 0.1f, 10.0f);
+	shaders.setCamera(viewMat, projMat);
 
-	glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(modelMat));
-	glUniformMatrix4fv(viewLoc, 1, GL_FALSE, glm::value_ptr(viewMat));
-	glUniformMatrix4fv(projectionLoc, 1, GL_FALSE, glm::value_ptr(projMat));
+	torq.draw(&shaders.torquetum);
+	lute.draw(&shaders.lute);
+	globe.draw(&shaders.celestialGlobe);
+}
 
-	glBindVertexArray(vao);
-	glDrawArrays(GL_TRIANGLES, 0, NumVertices);
+glm::vec3 eyePosition()
+{
+	float yaw = glm::radians(camYaw);
+	float pitch = glm::radians(camPitch);
+	glm::vec3 dir(cosf(pitch) * sinf(yaw), sinf(pitch), cosf(pitch) * cosf(yaw));
+	return atPoint + camDist * dir;
 }
 
 void keyboard_callback(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
-	if (action != GLFW_PRESS) return;
+	if (action != GLFW_PRESS && action != GLFW_REPEAT) return;
 
 	switch (key) {
 	case GLFW_KEY_ESCAPE:
 		glfwSetWindowShouldClose(window, true);
+		break;
+	case GLFW_KEY_LEFT:
+		camYaw -= ROT_STEP;
+		break;
+	case GLFW_KEY_RIGHT:
+		camYaw += ROT_STEP;
+		break;
+	case GLFW_KEY_UP:
+		camPitch = glm::clamp(camPitch + ROT_STEP, MIN_PITCH, MAX_PITCH);
+		break;
+	case GLFW_KEY_DOWN:
+		camPitch = glm::clamp(camPitch - ROT_STEP, MIN_PITCH, MAX_PITCH);
+		break;
+	case GLFW_KEY_Z:
+		camDist = glm::clamp(camDist / ZOOM_STEP, MIN_DIST, MAX_DIST);
+		break;
+	case GLFW_KEY_X:
+		camDist = glm::clamp(camDist * ZOOM_STEP, MIN_DIST, MAX_DIST);
 		break;
 	}
 }

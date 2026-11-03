@@ -5,7 +5,7 @@
 //   - thin brass meridian hoop, ecliptic hoop, horizon band, axis rod and pole caps
 //   - four turned brass legs on a low wooden base plate (procedural wood texture)
 // No external model or image is used: everything is generated in code.
-// draw() takes only the shader program id (GLuint).
+// draw() takes the ShaderProgram that holds this model's shader.
 // Call init() once, after glfwMakeContextCurrent + gladLoad.
 // Origin of the model = center of the sphere (sphere radius 0.5).
 // ============================================================
@@ -13,6 +13,7 @@
 #include <vector>
 #include <glad/glad.h>
 #include <glm/glm.hpp>
+#include "ShaderProgram.h"
 
 class CelestialGlobe {
 public:
@@ -23,7 +24,7 @@ public:
 
     void init();                                                // build meshes + textures, upload to GPU
     void setTransform(const glm::vec3& pos, float scale = 1.0f);// position and scale
-    void draw(GLuint program) const;                            // program: shader program id in use
+    void draw(ShaderProgram* shader);
     void setSphereTexture(GLuint tex);                          // replace the star map (optional)
 
 private:

@@ -226,8 +226,9 @@ void CelestialGlobe::setTransform(const glm::vec3& pos, float scale) {
 }
 
 // ---------- drawing ----------
-void CelestialGlobe::draw(GLuint program) const {
-    for (const Part& p : parts_) drawPart(p, program);
+void CelestialGlobe::draw(ShaderProgram* shader) {
+    glUseProgram(shader->program);
+    for (const Part& p : parts_) drawPart(p, shader->program);
 }
 
 void CelestialGlobe::drawPart(const Part& p, GLuint program) const {
@@ -530,4 +531,4 @@ std::vector<unsigned char> CelestialGlobe::generateWoodPixels(int w, int h) {
         }
     }
     return img;
-}
+}
