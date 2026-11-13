@@ -42,6 +42,9 @@
     <ClCompile Include="ShaderManager.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Table.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="InitShader.h">
@@ -68,6 +71,9 @@
     <ClInclude Include="ShaderManager.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Table.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="vshader.glsl">
@@ -80,6 +86,12 @@
       <Filter>Shader Files</Filter>
     </None>
     <None Include="torquetum_mesh_fshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="table_mesh_vshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="table_mesh_fshader.glsl">
       <Filter>Shader Files</Filter>
     </None>
     <None Include="lute_mesh_vshader.glsl">

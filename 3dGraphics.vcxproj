@@ -95,6 +95,7 @@
     <ClCompile Include="lute.cpp" />
     <ClCompile Include="CelestialGlobe.cpp" />
     <ClCompile Include="ShaderManager.cpp" />
+    <ClCompile Include="Table.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="InitShader.h" />
@@ -105,12 +106,15 @@
     <ClInclude Include="lute.h" />
     <ClInclude Include="CelestialGlobe.h" />
     <ClInclude Include="ShaderManager.h" />
+    <ClInclude Include="Table.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="fshader.glsl" />
     <None Include="vshader.glsl" />
     <None Include="torquetum_mesh_vshader.glsl" />
     <None Include="torquetum_mesh_fshader.glsl" />
+    <None Include="table_mesh_vshader.glsl" />
+    <None Include="table_mesh_fshader.glsl" />
     <None Include="lute_mesh_vshader.glsl" />
     <None Include="lute_mesh_fshader.glsl" />
     <None Include="celestialglobe_mesh_vshader.glsl" />

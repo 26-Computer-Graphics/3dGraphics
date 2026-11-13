@@ -8,6 +8,7 @@
 #include "Torquetum.h"
 #include "lute.h"
 #include "CelestialGlobe.h"
+#include "Table.h"
 
 int SCR_WIDTH = 800;
 int SCR_HEIGHT = 600;
@@ -16,16 +17,17 @@ ShaderManager shaders;
 Torquetum torq;
 Lute lute;
 CelestialGlobe globe;
+Table table;
 
-glm::vec3 atPoint(0.0f, 0.1f, 0.0f);
+glm::vec3 atPoint(0.0f, -0.8f, 0.0f);
 float camYaw = 7.0f;
 float camPitch = 8.0f;
-float camDist = 3.5f;
+float camDist = 7.2f;
 
 const float ROT_STEP = 3.0f;
 const float ZOOM_STEP = 1.1f;
 const float MIN_PITCH = -85.0f, MAX_PITCH = 85.0f;
-const float MIN_DIST = 1.0f, MAX_DIST = 8.0f;
+const float MIN_DIST = 1.0f, MAX_DIST = 10.0f;
 
 void init();
 void display();
@@ -78,15 +80,19 @@ void init()
 {
 	shaders.init();
 
+	table.init();
+	table.modelTransform = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -Table::TOP_Y, 0.0f));
+
 	torq.init();
-	torq.modelTransform = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -0.35f, 0.0f));
+	torq.modelTransform = glm::translate(glm::mat4(1.0f), table.topPoint(0.8f, 0.0f));
 
 	lute.init();
-	lute.position = glm::vec3(1.0f, -0.35f, 0.0f);
 	lute.size = 0.4f;
+	lute.rotation = glm::vec3(-70.0f, 0.0f, 90.0f);
+	lute.position = table.shelfPoint(0.6f, 0.0f) + glm::vec3(0.0f, 0.7f * lute.size, 0.0f);
 
 	globe.init();
-	globe.setTransform(glm::vec3(-1.0f, 0.0f, 0.0f), 0.45f);
+	globe.setTransform(table.topPoint(-0.9f, 0.0f) + glm::vec3(0.0f, 0.86f * 0.45f, 0.0f), 0.45f);
 
 	glEnable(GL_DEPTH_TEST);
 	glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
@@ -97,12 +103,13 @@ void display()
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
 	glm::mat4 viewMat = glm::lookAt(eyePosition(), atPoint, glm::vec3(0.0f, 1.0f, 0.0f));
-	glm::mat4 projMat = glm::perspective(glm::radians(45.0f), (float)SCR_WIDTH / (float)SCR_HEIGHT, 0.1f, 10.0f);
+	glm::mat4 projMat = glm::perspective(glm::radians(45.0f), (float)SCR_WIDTH / (float)SCR_HEIGHT, 0.1f, 20.0f);
 	shaders.setCamera(viewMat, projMat);
 
 	torq.draw(&shaders.torquetum);
 	lute.draw(&shaders.lute);
 	globe.draw(&shaders.celestialGlobe);
+	table.draw(&shaders.table);
 }
 
 glm::vec3 eyePosition()
