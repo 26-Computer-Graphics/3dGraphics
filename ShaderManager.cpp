@@ -12,6 +12,7 @@ void ShaderManager::init()
     load(lute, "lute_mesh_vshader.glsl", "lute_mesh_fshader.glsl");
     load(celestialGlobe, "celestialglobe_mesh_vshader.glsl", "celestialglobe_mesh_fshader.glsl");
     load(table, "table_mesh_vshader.glsl", "table_mesh_fshader.glsl");
+    load(shadowDepth, "shadow_depth_vshader.glsl", "shadow_depth_fshader.glsl");
 }
 
 void ShaderManager::setCamera(const glm::mat4 &view, const glm::mat4 &projection)
@@ -24,9 +25,29 @@ void ShaderManager::setCamera(const glm::mat4 &view, const glm::mat4 &projection
     }
 }
 
-void ShaderManager::release()
+void ShaderManager::setLight(const glm::vec3 &lightPos, const glm::vec3 &viewPos)
 {
     ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table };
+    for (ShaderProgram *s : all) {
+        glUseProgram(s->program);
+        s->setLightPos(lightPos);
+        s->setViewPos(viewPos);
+    }
+}
+
+void ShaderManager::setShadow(int unit, float farPlane)
+{
+    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table };
+    for (ShaderProgram *s : all) {
+        glUseProgram(s->program);
+        s->setShadowMap(unit);
+        s->setFarPlane(farPlane);
+    }
+}
+
+void ShaderManager::release()
+{
+    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &shadowDepth };
     for (ShaderProgram *s : all)
         glDeleteProgram(s->program);
 }

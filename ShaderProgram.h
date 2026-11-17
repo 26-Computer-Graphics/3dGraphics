@@ -17,6 +17,12 @@ public:
     GLuint segColor; //color uniform shader variable location
     GLuint isSingleColor; // where to use single color or not
     GLuint viewPos; // view point
+    GLuint lightPos;
+    GLuint specular;
+    GLuint shininess;
+    GLuint isMetal;
+    GLuint farPlane;
+    GLuint shadowMap;
 
     void initShader(const char *vshader, const char *fshader);
     void setupShader()
@@ -29,6 +35,12 @@ public:
 	segColor = glGetUniformLocation(program, "segColor");
 	isSingleColor = glGetUniformLocation(program, "isSingleColor");
 	viewPos = glGetUniformLocation(program, "viewPos");
+	lightPos = glGetUniformLocation(program, "lightPos");
+	specular = glGetUniformLocation(program, "specular");
+	shininess = glGetUniformLocation(program, "shininess");
+	isMetal = glGetUniformLocation(program, "isMetal");
+	farPlane = glGetUniformLocation(program, "farPlane");
+	shadowMap = glGetUniformLocation(program, "shadowMap");
     }
 
     void setModelMat(const glm::mat4 &Mat) {
@@ -52,4 +64,18 @@ public:
     void setViewPos(const glm::vec3 &vec) {
 	glUniform3fv(viewPos, 1, glm::value_ptr(vec));
     }
-};
+    void setLightPos(const glm::vec3 &vec) {
+	glUniform3fv(lightPos, 1, glm::value_ptr(vec));
+    }
+    void setFarPlane(float value) {
+	glUniform1f(farPlane, value);
+    }
+    void setShadowMap(int unit) {
+	glUniform1i(shadowMap, unit);
+    }
+    void setMaterial(float spec, float shin, bool metal) {
+	glUniform1f(specular, spec);
+	glUniform1f(shininess, shin);
+	glUniform1i(isMetal, metal ? 1 : 0);
+    }
+};

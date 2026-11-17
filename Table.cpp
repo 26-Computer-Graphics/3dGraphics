@@ -13,6 +13,12 @@ void Table::init()
     box->initGL();
 }
 
+std::vector<glm::vec3> Table::getNormals() const
+{
+    if (!box) return {};
+    return box->getNormals();
+}
+
 glm::vec3 Table::topPoint(float x, float z) const
 {
     return glm::vec3(modelTransform * glm::vec4(x, TOP_Y, z, 1.0f));
@@ -44,6 +50,7 @@ void Table::draw(ShaderProgram *shader)
 {
     using glm::vec3;
     glUseProgram(shader->program);
+    shader->setMaterial(0.15f, 16.0f, false);
 
     const float px = WIDTH * 0.5f + POST_OUT - POST_W * 0.5f;
     const float pz = DEPTH * 0.5f + POST_OUT - POST_W * 0.5f;

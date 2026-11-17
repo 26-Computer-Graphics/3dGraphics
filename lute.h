@@ -1,6 +1,7 @@
 #pragma once
 
 #include <glm/glm.hpp>
+#include <vector>
 #include "ShaderProgram.h"
 
 class Lute {
@@ -16,6 +17,7 @@ public:
 
     void init();
     void draw(ShaderProgram *shader);
+    std::vector<glm::vec3> getNormals() const;
 
 private:
     bool initialized = false;

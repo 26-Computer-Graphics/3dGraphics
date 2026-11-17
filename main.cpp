@@ -9,6 +9,7 @@
 #include "lute.h"
 #include "CelestialGlobe.h"
 #include "Table.h"
+#include "ShadowMap.h"
 
 int SCR_WIDTH = 800;
 int SCR_HEIGHT = 600;
@@ -18,6 +19,9 @@ Torquetum torq;
 Lute lute;
 CelestialGlobe globe;
 Table table;
+ShadowMap shadow;
+
+glm::vec3 lightPos;
 
 glm::vec3 atPoint(0.0f, -0.8f, 0.0f);
 float camYaw = 7.0f;
@@ -31,6 +35,7 @@ const float MIN_DIST = 1.0f, MAX_DIST = 10.0f;
 
 void init();
 void display();
+void drawShadowCasters(ShaderProgram *shader);
 glm::vec3 eyePosition();
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
@@ -94,17 +99,34 @@ void init()
 	globe.init();
 	globe.setTransform(table.topPoint(-0.9f, 0.0f) + glm::vec3(0.0f, 0.86f * 0.45f, 0.0f), 0.45f);
 
+	lightPos = table.topPoint(0.0f, 0.0f) + glm::vec3(0.0f, Table::TOP_H, 0.0f);
+
+	shadow.init();
+	shaders.setShadow(1, ShadowMap::FAR_PLANE);
+
 	glEnable(GL_DEPTH_TEST);
 	glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
 }
 
+void drawShadowCasters(ShaderProgram *shader)
+{
+	torq.draw(shader);
+	lute.draw(shader);
+	globe.draw(shader);
+	table.draw(shader);
+}
+
 void display()
 {
+	shadow.render(lightPos, &shaders.shadowDepth, drawShadowCasters);
+
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	shadow.bindTexture(GL_TEXTURE1);
 
 	glm::mat4 viewMat = glm::lookAt(eyePosition(), atPoint, glm::vec3(0.0f, 1.0f, 0.0f));
 	glm::mat4 projMat = glm::perspective(glm::radians(45.0f), (float)SCR_WIDTH / (float)SCR_HEIGHT, 0.1f, 20.0f);
 	shaders.setCamera(viewMat, projMat);
+	shaders.setLight(lightPos, eyePosition());
 
 	torq.draw(&shaders.torquetum);
 	lute.draw(&shaders.lute);

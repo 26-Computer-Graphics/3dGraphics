@@ -33,11 +33,22 @@ void Torquetum::init()
 }
 
 // 부품 하나에 모델 행렬과 색을 지정하고 그린다.
-void Torquetum::drawPart(TriMesh *mesh, const glm::mat4 &M, const glm::vec3 &color, ShaderProgram *shader)
+void Torquetum::drawPart(TriMesh *mesh, const glm::mat4 &M, const glm::vec3 &color, ShaderProgram *shader, bool metal)
 {
     mesh->modelTransform = M;
     mesh->segColor = color;
+    if (metal) shader->setMaterial(0.9f, 64.0f, true);
+    else shader->setMaterial(0.15f, 12.0f, false);
     mesh->render(shader);
+}
+
+std::vector<glm::vec3> Torquetum::getNormals() const
+{
+    std::vector<glm::vec3> normals;
+    const TriMesh *all[] = { base, equatorPlate, disk, bar, vane, pad, neck, crista, semis, rod, bracket, strut, bob };
+    for (const TriMesh *m : all)
+        if (m) normals.insert(normals.end(), m->getNormals().begin(), m->getNormals().end());
+    return normals;
 }
 
 // 경첩 좌표계에서 +x 방향으로 dist만큼 떨어진, angleDeg만큼 기운 판 아래를 받치는 세로 막대의 행렬을 만든다.
@@ -65,7 +76,7 @@ void Torquetum::draw(ShaderProgram *shader)
     M_hinge = glm::rotate(M_hinge, glm::radians(90.0f), Y);
     mat4 M_plate = glm::rotate(M_hinge, glm::radians(equatorAngle), Z);
     drawPart(equatorPlate, glm::translate(M_plate, vec3(BASE_D * 0.5f, PLATE_T * 0.5f, 0)), woodColor, shader);
-    drawPart(strut, M_hinge * strutTransform(BASE_D * 0.85f, equatorAngle), brassColor, shader);
+    drawPart(strut, M_hinge * strutTransform(BASE_D * 0.85f, equatorAngle), brassColor, shader, true);
 
     mat4 M_top = glm::translate(M_plate, vec3(BASE_D * 0.5f, PLATE_T, 0));
     drawPart(disk, M_top, diskColor, shader);
@@ -74,26 +85,26 @@ void Torquetum::draw(ShaderProgram *shader)
     mat4 M_bar = glm::translate(M_top, vec3(0, topH, 0));
     M_bar = glm::rotate(M_bar, glm::radians(-eclipticAngle), Z);
     M_bar = glm::rotate(M_bar, glm::radians(diskAngle), Y);
-    drawPart(bar, glm::translate(M_bar, vec3(0, BAR_T * 0.5f, 0)), brassColor, shader);
+    drawPart(bar, glm::translate(M_bar, vec3(0, BAR_T * 0.5f, 0)), brassColor, shader, true);
     for (float s : { -1.0f, 1.0f }) {
         vec3 p(0, BAR_T + VANE_H * 0.5f, s * (BAR_L * 0.5f - VANE_W * 0.5f));
-        drawPart(vane, glm::translate(M_bar, p), brassColor, shader);
+        drawPart(vane, glm::translate(M_bar, p), brassColor, shader, true);
     }
 
     mat4 M_stand = glm::translate(M_bar, vec3(0, BAR_T, 0));
-    drawPart(pad, glm::translate(M_stand, vec3(0, PAD_T * 0.5f, 0)), brassColor, shader);
+    drawPart(pad, glm::translate(M_stand, vec3(0, PAD_T * 0.5f, 0)), brassColor, shader, true);
     for (float sx : { -1.0f, 1.0f })
         for (float sz : { -1.0f, 1.0f }) {
             mat4 L = glm::translate(M_stand, vec3(sx * LEG_OFF, PAD_T, sz * LEG_OFF));
-            drawPart(strut, glm::scale(L, vec3(LEG_R, LEG_H, LEG_R)), brassColor, shader);
+            drawPart(strut, glm::scale(L, vec3(LEG_R, LEG_H, LEG_R)), brassColor, shader, true);
         }
-    drawPart(pad, glm::translate(M_stand, vec3(0, PAD_T * 1.5f + LEG_H, 0)), brassColor, shader);
+    drawPart(pad, glm::translate(M_stand, vec3(0, PAD_T * 1.5f + LEG_H, 0)), brassColor, shader, true);
     mat4 M_neck = glm::translate(M_stand, vec3(0, PAD_T * 2.0f + LEG_H, 0));
     M_neck = glm::rotate(M_neck, glm::radians(cristaAngle), Y);
-    drawPart(neck, M_neck, brassColor, shader);
+    drawPart(neck, M_neck, brassColor, shader, true);
 
     mat4 M_crista = glm::translate(M_neck, vec3(0, NECK_H + CRISTA_R, 0));
-    drawPart(crista, M_crista, dialColor, shader);
+    drawPart(crista, M_crista, dialColor, shader, true);
 
     float zFront = CRISTA_D * 0.5f + SEMIS_GAP;
     float b = glm::radians(bracketAngle), r = glm::radians(rodAngle);
@@ -104,16 +115,16 @@ void Torquetum::draw(ShaderProgram *shader)
     vec3 C = B + SEMIS_R * vec3(cosf(r), sinf(r), 0);
     mat4 M_rod = glm::translate(M_crista, vec3(C.x, C.y, zFront));
     M_rod = glm::rotate(M_rod, r, Z);
-    drawPart(rod, glm::scale(M_rod, vec3(SEMIS_R * 2.0f + BRACKET_W, 1, 1)), brassColor, shader);
+    drawPart(rod, glm::scale(M_rod, vec3(SEMIS_R * 2.0f + BRACKET_W, 1, 1)), brassColor, shader, true);
 
     mat4 M_semis = glm::rotate(M_rod, glm::radians(-semisAngle), X);
     M_semis = glm::translate(M_semis, vec3(0, -ROD_W * 0.5f, 0));
-    drawPart(semis, M_semis, semisColor, shader);
+    drawPart(semis, M_semis, semisColor, shader, true);
 
     vec3 center = vec3(M_rod * vec4(0, 0, ROD_W, 1));
     float s = glm::length(vec3(modelTransform[0]));
     float len = PLUMB_LEN * s;
     mat4 M_line = glm::translate(I, center - vec3(0, len, 0));
     drawPart(strut, glm::scale(M_line, vec3(0.004f * s, len, 0.004f * s)), lineColor, shader);
-    drawPart(bob, glm::scale(glm::translate(I, center - vec3(0, len, 0)), vec3(s)), brassColor, shader);
+    drawPart(bob, glm::scale(glm::translate(I, center - vec3(0, len, 0)), vec3(s)), brassColor, shader, true);
 }

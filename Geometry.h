@@ -51,6 +51,8 @@ public:
 
     void render(ShaderProgram *pShader);
 
+    const std::vector<glm::vec3> &getNormals() const { return vertNormals; }
+
     // Create an axis-aligned bounding box of the object
     void buildBoundingBox();
 

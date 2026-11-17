@@ -3,6 +3,8 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <cmath>
+#include <map>
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -27,10 +29,75 @@ const glm::vec3 bodyColor(0.76f, 0.53f, 0.30f);
 const glm::vec3 neckColor(0.42f, 0.25f, 0.13f);
 const glm::vec3 shaftColor(1.0f, 0.84f, 0.18f);
 
+void computeNormals(const std::vector<float> &positions, const std::vector<unsigned int> &indices,
+                    std::vector<float> &outVertices, std::vector<unsigned int> &outIndices,
+                    std::vector<glm::vec3> &outNormals) {
+    const float creaseCos = std::cos(glm::radians(45.0f));
+    const size_t vertexCount = positions.size() / 3;
+    const size_t triCount = indices.size() / 3;
+    auto position = [&](unsigned int i) {
+        return glm::vec3(positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]);
+    };
+    auto quantize = [](const glm::vec3 &p) {
+        return std::make_tuple(static_cast<long long>(std::llround(p.x * 1e5)),
+                               static_cast<long long>(std::llround(p.y * 1e5)),
+                               static_cast<long long>(std::llround(p.z * 1e5)));
+    };
+
+    std::map<std::tuple<long long, long long, long long>, unsigned int> groupOf;
+    std::vector<unsigned int> group(vertexCount);
+    for (size_t i = 0; i < vertexCount; ++i) {
+        auto key = quantize(position(static_cast<unsigned int>(i)));
+        auto found = groupOf.find(key);
+        if (found == groupOf.end()) found = groupOf.emplace(key, static_cast<unsigned int>(groupOf.size())).first;
+        group[i] = found->second;
+    }
+
+    std::vector<glm::vec3> faceNormals(triCount);
+    std::vector<std::vector<size_t>> facesOfGroup(groupOf.size());
+    for (size_t t = 0; t < triCount; ++t) {
+        glm::vec3 a = position(indices[3 * t]), b = position(indices[3 * t + 1]), c = position(indices[3 * t + 2]);
+        faceNormals[t] = glm::cross(b - a, c - a);
+        for (int k = 0; k < 3; ++k) facesOfGroup[group[indices[3 * t + k]]].push_back(t);
+    }
+
+    std::map<std::tuple<unsigned int, long long, long long, long long>, unsigned int> outIndexOf;
+    for (size_t t = 0; t < triCount; ++t) {
+        float area = glm::length(faceNormals[t]);
+        if (area < 1e-12f) continue;
+        glm::vec3 own = faceNormals[t] / area;
+        for (int k = 0; k < 3; ++k) {
+            unsigned int v = indices[3 * t + k];
+            glm::vec3 sum(0.0f);
+            for (size_t f : facesOfGroup[group[v]]) {
+                float len = glm::length(faceNormals[f]);
+                if (len < 1e-12f) continue;
+                if (glm::dot(faceNormals[f] / len, own) >= creaseCos) sum += faceNormals[f];
+            }
+            glm::vec3 n = glm::length(sum) > 1e-12f ? glm::normalize(sum) : own;
+            auto qn = quantize(n);
+            auto key = std::make_tuple(v, std::get<0>(qn), std::get<1>(qn), std::get<2>(qn));
+            auto found = outIndexOf.find(key);
+            if (found == outIndexOf.end()) {
+                glm::vec3 p = position(v);
+                outVertices.insert(outVertices.end(), {p.x, p.y, p.z, n.x, n.y, n.z});
+                outNormals.push_back(n);
+                found = outIndexOf.emplace(key, static_cast<unsigned int>(outNormals.size() - 1)).first;
+            }
+            outIndices.push_back(found->second);
+        }
+    }
+}
+
 struct Mesh {
     GLuint vao = 0, vbo = 0, ebo = 0;
     GLsizei count = 0;
-    void upload(const std::vector<float> &vertices, const std::vector<unsigned int> &indices) {
+    std::vector<glm::vec3> normals;
+    void upload(const std::vector<float> &positions, const std::vector<unsigned int> &triangles) {
+        std::vector<float> vertices;
+        std::vector<unsigned int> indices;
+        normals.clear();
+        computeNormals(positions, triangles, vertices, indices, normals);
         count = static_cast<GLsizei>(indices.size());
         glGenVertexArrays(1, &vao);
         glGenBuffers(1, &vbo);
@@ -42,8 +109,11 @@ struct Mesh {
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(unsigned int), indices.data(),
                      GL_STATIC_DRAW);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), nullptr);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), nullptr);
         glEnableVertexAttribArray(0);
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+                              reinterpret_cast<const void *>(3 * sizeof(float)));
+        glEnableVertexAttribArray(1);
         glBindVertexArray(0);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
@@ -381,11 +451,14 @@ Mesh bodyRibs;
 Mesh strings;
 
 void drawPart(ShaderProgram *shader, GLint reliefLocation, const glm::mat4 &root, const Mesh &mesh,
-              const glm::vec3 &offset, const glm::vec3 &scale, const glm::vec3 &color, bool relief = false) {
+              const glm::vec3 &offset, const glm::vec3 &scale, const glm::vec3 &color, bool relief = false,
+              bool metal = false) {
     glm::mat4 local = glm::translate(glm::mat4(1.0f), offset);
     local = glm::scale(local, scale);
     shader->setModelMat(root * local);
     shader->setSegColor(color);
+    if (metal) shader->setMaterial(0.9f, 64.0f, true);
+    else shader->setMaterial(0.25f, 16.0f, false);
     glUniform1i(reliefLocation, relief ? 1 : 0);
     mesh.draw();
 }
@@ -423,6 +496,15 @@ void Lute::init() {
     soundboard = createSoundboard(false);
     soundHoleEdge = createSoundboard(true);
     strings = createStrings();
+}
+
+std::vector<glm::vec3> Lute::getNormals() const {
+    std::vector<glm::vec3> result;
+    if (!initialized) return result;
+    const Mesh *all[] = {&hemisphere, &bodyRibs, &soundboard, &soundHoleEdge, &cube, &neck,
+                         &fretPlate, &strings, &pegboxPlate, &tuningShaft, &tuningBall};
+    for (const Mesh *m : all) result.insert(result.end(), m->normals.begin(), m->normals.end());
+    return result;
 }
 
 void Lute::draw(ShaderProgram *shader) {
@@ -489,12 +571,12 @@ void Lute::draw(ShaderProgram *shader) {
                  glm::vec3(extendedSide * alternatingExtension * 0.5f, shaftHeight, -distance),
                  glm::vec3(2.0f * (outerHalfWidth + shaftOverhang) + alternatingExtension,
                            shaftRadius, shaftRadius),
-                 shaftColor, true);
+                 shaftColor, true, true);
         const float tipX =
             extendedSide * (outerHalfWidth + shaftOverhang + alternatingExtension - 0.004f);
         for (int lobe = -1; lobe <= 1; lobe += 2) {
             drawPart(shader, reliefLocation, root, tuningBall, glm::vec3(tipX, shaftHeight + lobe * 0.011f, -distance),
-                     glm::vec3(0.016f), shaftColor, true);
+                     glm::vec3(0.016f), shaftColor, true, true);
         }
     }
     glBindVertexArray(0);

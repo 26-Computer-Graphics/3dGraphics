@@ -231,6 +231,12 @@ void CelestialGlobe::draw(ShaderProgram* shader) {
     for (const Part& p : parts_) drawPart(p, shader->program);
 }
 
+std::vector<glm::vec3> CelestialGlobe::getNormals() const {
+    std::vector<glm::vec3> normals;
+    for (const Part& p : parts_) normals.insert(normals.end(), p.normals.begin(), p.normals.end());
+    return normals;
+}
+
 void CelestialGlobe::drawPart(const Part& p, GLuint program) const {
     if (!p.vao) return;                            // do nothing before init()
 
@@ -273,6 +279,8 @@ void CelestialGlobe::upload(Part& p, const std::vector<Vertex>& v, const std::ve
 
     glBindVertexArray(0);
     p.indexCount = (GLsizei)idx.size();
+    p.normals.clear();
+    for (const Vertex& vert : v) p.normals.push_back(vert.normal);
 }
 
 GLuint CelestialGlobe::createTexture(const std::vector<unsigned char>& rgb, int w, int h) {
@@ -531,4 +539,4 @@ std::vector<unsigned char> CelestialGlobe::generateWoodPixels(int w, int h) {
         }
     }
     return img;
-}
+}

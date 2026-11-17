@@ -30,6 +30,7 @@ public:
 
     void init();
     void draw(ShaderProgram *shader);
+    std::vector<glm::vec3> getNormals() const;
 
     static constexpr float BASE_W = 0.8f, BASE_D = 0.8f, BASE_T = 0.04f;
     static constexpr float PLATE_T = 0.03f;
@@ -51,6 +52,6 @@ private:
     TriMesh *crista = nullptr, *semis = nullptr, *rod = nullptr, *bracket = nullptr;
     TriMesh *strut = nullptr, *bob = nullptr;
 
-    void drawPart(TriMesh *mesh, const glm::mat4 &M, const glm::vec3 &color, ShaderProgram *shader);
+    void drawPart(TriMesh *mesh, const glm::mat4 &M, const glm::vec3 &color, ShaderProgram *shader, bool metal = false);
     glm::mat4 strutTransform(float dist, float angleDeg) const;
 };

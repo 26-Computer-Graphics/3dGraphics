@@ -96,6 +96,7 @@
     <ClCompile Include="CelestialGlobe.cpp" />
     <ClCompile Include="ShaderManager.cpp" />
     <ClCompile Include="Table.cpp" />
+    <ClCompile Include="ShadowMap.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="InitShader.h" />
@@ -107,6 +108,7 @@
     <ClInclude Include="CelestialGlobe.h" />
     <ClInclude Include="ShaderManager.h" />
     <ClInclude Include="Table.h" />
+    <ClInclude Include="ShadowMap.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="fshader.glsl" />
@@ -115,6 +117,8 @@
     <None Include="torquetum_mesh_fshader.glsl" />
     <None Include="table_mesh_vshader.glsl" />
     <None Include="table_mesh_fshader.glsl" />
+    <None Include="shadow_depth_vshader.glsl" />
+    <None Include="shadow_depth_fshader.glsl" />
     <None Include="lute_mesh_vshader.glsl" />
     <None Include="lute_mesh_fshader.glsl" />
     <None Include="celestialglobe_mesh_vshader.glsl" />

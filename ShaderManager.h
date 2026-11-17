@@ -9,9 +9,12 @@ public:
     ShaderProgram lute;
     ShaderProgram celestialGlobe;
     ShaderProgram table;
+    ShaderProgram shadowDepth;
 
     void init();
     void setCamera(const glm::mat4 &view, const glm::mat4 &projection);
+    void setLight(const glm::vec3 &lightPos, const glm::vec3 &viewPos);
+    void setShadow(int unit, float farPlane);
     void release();
 
 private:
