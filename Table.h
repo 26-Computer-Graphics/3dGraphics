@@ -31,7 +31,7 @@ public:
     static constexpr float TOP_H = BASE_SHELF_H + 1.5f * 1.3f;
     static constexpr float PLANK_T = 0.06f * 0.7f;
     static constexpr float APRON_INSET = 0.025f;
-    static constexpr float POST_W = 0.09f, POST_OUT = 0.012f, POST_CAP = 0.003f;
+    static constexpr float POST_W = 0.20f, POST_OUT = 0.012f, POST_CAP = 0.003f;
     static constexpr float TOP_Y = TOP_H;
 
 private:
