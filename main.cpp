@@ -9,6 +9,7 @@
 #include "lute.h"
 #include "CelestialGlobe.h"
 #include "Table.h"
+#include "Carpet.h"
 
 int SCR_WIDTH = 800;
 int SCR_HEIGHT = 600;
@@ -18,6 +19,7 @@ Torquetum torq;
 Lute lute;
 CelestialGlobe globe;
 Table table;
+Carpet carpet;
 
 glm::vec3 atPoint(0.0f, -0.8f, 0.0f);
 float camYaw = 7.0f;
@@ -83,8 +85,11 @@ void init()
 	table.init();
 	table.modelTransform = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -Table::TOP_Y, 0.0f));
 
+	carpet.init();
+	carpet.modelTransform = glm::translate(glm::mat4(1.0f), table.topPoint(0.0f, 0.0f));
+
 	torq.init();
-	torq.modelTransform = glm::translate(glm::mat4(1.0f), table.topPoint(0.8f, 0.0f));
+	torq.modelTransform = glm::translate(glm::mat4(1.0f), carpet.surfacePoint(0.8f, 0.17f));
 
 	lute.init();
 	lute.size = 0.4f;
@@ -92,7 +97,7 @@ void init()
 	lute.position = table.shelfPoint(0.6f, 0.0f) + glm::vec3(0.0f, 0.7f * lute.size, 0.0f);
 
 	globe.init();
-	globe.setTransform(table.topPoint(-0.9f, 0.0f) + glm::vec3(0.0f, 0.86f * 0.45f, 0.0f), 0.45f);
+	globe.setTransform(carpet.surfacePoint(-0.9f, 0.17f) + glm::vec3(0.0f, 0.86f * 0.45f, 0.0f), 0.45f);
 
 	glEnable(GL_DEPTH_TEST);
 	glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
@@ -110,6 +115,7 @@ void display()
 	lute.draw(&shaders.lute);
 	globe.draw(&shaders.celestialGlobe);
 	table.draw(&shaders.table);
+	carpet.draw(&shaders.carpet);
 }
 
 glm::vec3 eyePosition()

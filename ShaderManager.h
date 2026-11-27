@@ -9,6 +9,7 @@ public:
     ShaderProgram lute;
     ShaderProgram celestialGlobe;
     ShaderProgram table;
+    ShaderProgram carpet;
 
     void init();
     void setCamera(const glm::mat4 &view, const glm::mat4 &projection);
