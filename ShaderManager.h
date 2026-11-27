@@ -10,6 +10,7 @@ public:
     ShaderProgram celestialGlobe;
     ShaderProgram table;
     ShaderProgram shadowDepth;
+    ShaderProgram carpet;
 
     void init();
     void setCamera(const glm::mat4 &view, const glm::mat4 &projection);

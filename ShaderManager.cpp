@@ -13,11 +13,12 @@ void ShaderManager::init()
     load(celestialGlobe, "celestialglobe_mesh_vshader.glsl", "celestialglobe_mesh_fshader.glsl");
     load(table, "table_mesh_vshader.glsl", "table_mesh_fshader.glsl");
     load(shadowDepth, "shadow_depth_vshader.glsl", "shadow_depth_fshader.glsl");
+    load(carpet, "carpet_mesh_vshader.glsl", "carpet_mesh_fshader.glsl");
 }
 
 void ShaderManager::setCamera(const glm::mat4 &view, const glm::mat4 &projection)
 {
-    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table };
+    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet };
     for (ShaderProgram *s : all) {
         glUseProgram(s->program);
         s->setViewMat(view);
@@ -48,6 +49,7 @@ void ShaderManager::setShadow(int unit, float farPlane)
 void ShaderManager::release()
 {
     ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &shadowDepth };
+    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet };
     for (ShaderProgram *s : all)
         glDeleteProgram(s->program);
 }

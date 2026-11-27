@@ -97,6 +97,7 @@
     <ClCompile Include="ShaderManager.cpp" />
     <ClCompile Include="Table.cpp" />
     <ClCompile Include="ShadowMap.cpp" />
+    <ClCompile Include="Carpet.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="InitShader.h" />
@@ -109,6 +110,7 @@
     <ClInclude Include="ShaderManager.h" />
     <ClInclude Include="Table.h" />
     <ClInclude Include="ShadowMap.h" />
+    <ClInclude Include="Carpet.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="fshader.glsl" />
@@ -119,6 +121,9 @@
     <None Include="table_mesh_fshader.glsl" />
     <None Include="shadow_depth_vshader.glsl" />
     <None Include="shadow_depth_fshader.glsl" />
+    <None Include="carpet_mesh_vshader.glsl" />
+    <None Include="carpet_mesh_fshader.glsl" />
+    <None Include="carpet.jpg" />
     <None Include="lute_mesh_vshader.glsl" />
     <None Include="lute_mesh_fshader.glsl" />
     <None Include="celestialglobe_mesh_vshader.glsl" />
