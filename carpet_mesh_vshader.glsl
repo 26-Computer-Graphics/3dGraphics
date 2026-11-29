@@ -9,11 +9,14 @@ uniform mat4 view;
 uniform mat4 projection;
 
 out vec2 texCoord;
-out vec3 normal;
+out vec3 fragPos;
+out vec3 fragNormal;
 
 void main()
 {
 	texCoord = vTexCoord;
-	normal = mat3(transpose(inverse(model))) * vNormal;
-	gl_Position = projection * view * model * vPosition;
+	vec4 worldPos = model * vPosition;
+	fragPos = worldPos.xyz;
+	fragNormal = mat3(transpose(inverse(model))) * vNormal;
+	gl_Position = projection * view * worldPos;
 }

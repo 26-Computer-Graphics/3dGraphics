@@ -28,7 +28,7 @@ void ShaderManager::setCamera(const glm::mat4 &view, const glm::mat4 &projection
 
 void ShaderManager::setLight(const glm::vec3 &lightPos, const glm::vec3 &viewPos)
 {
-    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table };
+    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet };
     for (ShaderProgram *s : all) {
         glUseProgram(s->program);
         s->setLightPos(lightPos);
@@ -38,7 +38,7 @@ void ShaderManager::setLight(const glm::vec3 &lightPos, const glm::vec3 &viewPos
 
 void ShaderManager::setShadow(int unit, float farPlane)
 {
-    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table };
+    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet };
     for (ShaderProgram *s : all) {
         glUseProgram(s->program);
         s->setShadowMap(unit);
@@ -48,8 +48,7 @@ void ShaderManager::setShadow(int unit, float farPlane)
 
 void ShaderManager::release()
 {
-    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &shadowDepth };
-    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet };
+    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet, &shadowDepth };
     for (ShaderProgram *s : all)
         glDeleteProgram(s->program);
 }

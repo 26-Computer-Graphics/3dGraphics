@@ -119,6 +119,7 @@ void drawShadowCasters(ShaderProgram *shader)
 	lute.draw(shader);
 	globe.draw(shader);
 	table.draw(shader);
+	carpet.draw(shader);
 }
 
 void display()
