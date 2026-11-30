@@ -3,6 +3,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <cmath>
+#include <iostream>
 #include <vector>
 
 namespace {
@@ -19,18 +20,124 @@ constexpr float cheekWidth = 0.04f;
 constexpr float cheekOffset = (pegboxWidth - cheekWidth) * 0.5f;
 constexpr float cheekTiltDegrees = 2.0f;
 constexpr float bodyStretch = 1.30f;
-constexpr float neckBottom = 0.555f;
+constexpr int bodyRings = 48;
+const float bodyJoinAngle = std::asin(lowerNeckRadius / bodyRadius);
+const float neckBottom = bodyRadius * (1.0f - bodyStretch)
+                         + bodyRadius * bodyStretch * std::cos(bodyJoinAngle);
 constexpr float neckTop = 1.85f;
-constexpr float neckLength = neckTop - neckBottom;
+const float neckLength = neckTop - neckBottom;
 constexpr float neckJointEnd = 1.93f;
 const glm::vec3 bodyColor(0.76f, 0.53f, 0.30f);
 const glm::vec3 neckColor(0.42f, 0.25f, 0.13f);
 const glm::vec3 shaftColor(1.0f, 0.84f, 0.18f);
 
+GLuint compileShader(GLenum type, const char *source) {
+    GLuint shader = glCreateShader(type);
+    glShaderSource(shader, 1, &source, nullptr);
+    glCompileShader(shader);
+    GLint ok = GL_FALSE;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char log[2048] = {};
+        glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
+        std::cerr << "Shader error: " << log << '\n';
+        glDeleteShader(shader);
+        return 0;
+    }
+    return shader;
+}
+
+GLuint createProgram() {
+    const char *vertexSource = R"(
+        #version 330 core
+        layout (location = 0) in vec3 aPos;
+        layout (location = 1) in vec3 aNormal;
+        uniform mat4 uMVP;
+        uniform mat4 uModel;
+        uniform mat3 uNormalMatrix;
+        out vec3 vPosition;
+        out vec3 vWorldPosition;
+        out vec3 vNormal;
+        void main() {
+            vPosition = aPos;
+            vWorldPosition = vec3(uModel * vec4(aPos, 1.0));
+            vNormal = uNormalMatrix * aNormal;
+            gl_Position = uMVP * vec4(aPos, 1.0);
+        }
+    )";
+    const char *fragmentSource = R"(
+        #version 330 core
+        uniform vec3 uColor;
+        uniform bool uRelief;
+        uniform vec3 uCameraPosition;
+        uniform float uSpecularStrength;
+        uniform float uShininess;
+        in vec3 vPosition;
+        in vec3 vWorldPosition;
+        in vec3 vNormal;
+        out vec4 FragColor;
+        float specularHighlight(vec3 normal, vec3 viewDirection, vec3 lightDirection) {
+            vec3 halfVector = lightDirection + viewDirection;
+            halfVector /= max(length(halfVector), 0.0001);
+            float nDotL = max(dot(normal, lightDirection), 0.0);
+            float nDotV = max(dot(normal, viewDirection), 0.0);
+            return pow(max(dot(normal, halfVector), 0.0), uShininess) * nDotL
+                   * step(0.0001, nDotV);
+        }
+        void main() {
+            float shade = 1.0;
+            if (uRelief) {
+                vec3 normal = normalize(cross(dFdx(vPosition), dFdy(vPosition)));
+                shade = 0.72 + 0.28 * abs(dot(normal, normalize(vec3(1.0, 0.7, 1.0))));
+            }
+            vec3 color = uColor * shade;
+            if (uSpecularStrength > 0.0) {
+                vec3 normal = normalize(vNormal);
+                vec3 lightDirection = normalize(vec3(-0.45, 0.8, -0.7));
+                vec3 toCamera = uCameraPosition - vWorldPosition;
+                vec3 viewDirection = toCamera / max(length(toCamera), 0.0001);
+                float nDotL = max(dot(normal, lightDirection), 0.0);
+                float specular = specularHighlight(normal, viewDirection, lightDirection);
+                specular += 0.8 * specularHighlight(normal, viewDirection,
+                                                  normalize(vec3(-0.6, -0.9, 1.0)));
+                color *= 0.72 + 0.28 * nDotL;
+                color += vec3(1.0, 0.98, 0.94) * uSpecularStrength * specular;
+            }
+            FragColor = vec4(color, 1.0);
+        }
+    )";
+    GLuint vertex = compileShader(GL_VERTEX_SHADER, vertexSource);
+    GLuint fragment = compileShader(GL_FRAGMENT_SHADER, fragmentSource);
+    if (!vertex || !fragment) {
+        if (vertex) glDeleteShader(vertex);
+        if (fragment) glDeleteShader(fragment);
+        return 0;
+    }
+    GLuint shaderProgram = glCreateProgram();
+    glAttachShader(shaderProgram, vertex);
+    glAttachShader(shaderProgram, fragment);
+    glLinkProgram(shaderProgram);
+    GLint ok = GL_FALSE;
+    glGetProgramiv(shaderProgram, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        char log[2048] = {};
+        glGetProgramInfoLog(shaderProgram, sizeof(log), nullptr, log);
+        std::cerr << "Link error: " << log << '\n';
+    }
+    glDeleteShader(vertex);
+    glDeleteShader(fragment);
+    if (!ok) {
+        glDeleteProgram(shaderProgram);
+        return 0;
+    }
+    return shaderProgram;
+}
+
 struct Mesh {
-    GLuint vao = 0, vbo = 0, ebo = 0;
+    GLuint vao = 0, vbo = 0, ebo = 0, normalVbo = 0;
     GLsizei count = 0;
-    void upload(const std::vector<float> &vertices, const std::vector<unsigned int> &indices) {
+    void upload(const std::vector<float> &vertices, const std::vector<unsigned int> &indices,
+                const std::vector<glm::vec3> &normals = {}) {
         count = static_cast<GLsizei>(indices.size());
         glGenVertexArrays(1, &vao);
         glGenBuffers(1, &vbo);
@@ -44,6 +151,14 @@ struct Mesh {
                      GL_STATIC_DRAW);
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), nullptr);
         glEnableVertexAttribArray(0);
+        if (!normals.empty()) {
+            glGenBuffers(1, &normalVbo);
+            glBindBuffer(GL_ARRAY_BUFFER, normalVbo);
+            glBufferData(GL_ARRAY_BUFFER, normals.size() * sizeof(glm::vec3), normals.data(),
+                         GL_STATIC_DRAW);
+            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), nullptr);
+            glEnableVertexAttribArray(1);
+        }
         glBindVertexArray(0);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
@@ -52,10 +167,11 @@ struct Mesh {
         glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_INT, nullptr);
     }
     void destroy() {
+        if (normalVbo) glDeleteBuffers(1, &normalVbo);
         if (ebo) glDeleteBuffers(1, &ebo);
         if (vbo) glDeleteBuffers(1, &vbo);
         if (vao) glDeleteVertexArrays(1, &vao);
-        ebo = vbo = vao = 0;
+        ebo = vbo = vao = normalVbo = 0;
         count = 0;
     }
 };
@@ -161,27 +277,36 @@ Mesh createFretPlate(int sectors = 48) {
     return mesh;
 }
 
-Mesh createHemisphere(int rings = 20, int sectors = 48) {
+glm::vec2 bodyProfile(int ring) {
+    if (ring == bodyRings) return glm::vec2(0.0f, -1.0f);
+    const float angle = bodyJoinAngle + (pi - bodyJoinAngle) * ring / bodyRings;
+    return glm::vec2(std::sin(angle), std::cos(angle));
+}
+
+Mesh createHemisphere(int sectors = 48) {
     Mesh mesh;
     std::vector<float> vertices;
+    std::vector<glm::vec3> normals;
     std::vector<unsigned int> indices;
-    for (int r = 0; r <= rings; ++r) {
-        float theta = (pi * 0.5f) * r / rings;
+    for (int r = 0; r <= bodyRings; ++r) {
+        const glm::vec2 profile = bodyProfile(r);
         for (int s = 0; s <= sectors; ++s) {
-            float phi = 2.0f * pi * s / sectors;
-            vertices.push_back(std::sin(theta) * std::cos(phi));
-            vertices.push_back(std::sin(theta) * std::sin(phi));
-            vertices.push_back(-std::cos(theta));
+            const float phi = pi * s / sectors;
+            const float z = s == 0 || s == sectors ? 0.0f : -profile.x * std::sin(phi);
+            const glm::vec3 point(profile.x * std::cos(phi), profile.y, z);
+            vertices.insert(vertices.end(), {point.x, point.y, point.z});
+            normals.push_back(point);
         }
     }
-    for (int r = 0; r < rings; ++r) {
+    for (int r = 0; r < bodyRings; ++r) {
         for (int s = 0; s < sectors; ++s) {
             unsigned int a = r * (sectors + 1) + s;
             unsigned int b = a + sectors + 1;
-            indices.insert(indices.end(), {a, b, a + 1, a + 1, b, b + 1});
+            indices.insert(indices.end(), {a, b, a + 1});
+            if (r < bodyRings - 1) indices.insert(indices.end(), {a + 1, b, b + 1});
         }
     }
-    mesh.upload(vertices, indices);
+    mesh.upload(vertices, indices, normals);
     return mesh;
 }
 
@@ -214,13 +339,14 @@ Mesh createBodyRibs() {
     constexpr int steps = 80;
     const glm::vec3 radii(bodyRadius, bodyRadius * bodyStretch, bodyRadius);
     std::vector<float> vertices;
+    std::vector<glm::vec3> normals;
     std::vector<unsigned int> indices;
     for (int rib = 0; rib < ribCount; ++rib) {
         const float phi = pi * (rib + 1) / (ribCount + 1);
         const unsigned int start = static_cast<unsigned int>(vertices.size() / 3);
         for (int step = 0; step <= steps; ++step) {
             const float t = static_cast<float>(step) / steps;
-            const float theta = 0.10f + (pi - 0.20f) * t;
+            const float theta = bodyJoinAngle + (pi - 0.10f - bodyJoinAngle) * t;
             for (int edge = -1; edge <= 1; ++edge) {
                 const float angle = phi + edge * 0.012f;
                 const glm::vec3 unit(std::sin(theta) * std::cos(angle), std::cos(theta),
@@ -229,6 +355,7 @@ Mesh createBodyRibs() {
                 const float height = edge == 0 ? 0.012f * std::sin(pi * t) : 0.0f;
                 const glm::vec3 point = radii * unit + normal * height;
                 vertices.insert(vertices.end(), {point.x, point.y, point.z});
+                normals.push_back(normal);
             }
         }
         for (int step = 0; step < steps; ++step) {
@@ -239,7 +366,7 @@ Mesh createBodyRibs() {
         }
     }
     Mesh mesh;
-    mesh.upload(vertices, indices);
+    mesh.upload(vertices, indices, normals);
     return mesh;
 }
 
@@ -341,21 +468,33 @@ Mesh createStrings() {
     return mesh;
 }
 
-Mesh createSoundboard(bool cutEdge, int sectors = 96) {
+Mesh createSoundboard(bool cutEdge) {
     constexpr float holeRadius = 0.29f;
     constexpr float holeCenterY = 0.24f;
     constexpr float thickness = 0.055f;
     std::vector<float> vertices;
     std::vector<unsigned int> indices;
+    constexpr int jointSegments = 8;
+    constexpr int sectors = bodyRings * 2 + jointSegments;
     for (int s = 0; s <= sectors; ++s) {
-        const float angle = 2.0f * pi * s / sectors;
-        const float x = std::cos(angle), y = std::sin(angle);
-        const float holeX = holeRadius * x;
-        const float holeY = holeCenterY + holeRadius * y;
+        glm::vec2 outer;
+        if (s <= 2 * bodyRings) {
+            const int ring = s <= bodyRings ? s : 2 * bodyRings - s;
+            const glm::vec2 profile = bodyProfile(ring);
+            outer = glm::vec2((s <= bodyRings ? -1.0f : 1.0f) * profile.x,
+                              bodyStretch * profile.y);
+        } else {
+            const glm::vec2 profile = bodyProfile(0);
+            const float t = static_cast<float>(s - 2 * bodyRings) / jointSegments;
+            outer = glm::vec2(glm::mix(profile.x, -profile.x, t), bodyStretch * profile.y);
+        }
+        const glm::vec2 holeDirection = glm::normalize(outer - glm::vec2(0, holeCenterY));
+        const float holeX = holeRadius * holeDirection.x;
+        const float holeY = holeCenterY + holeRadius * holeDirection.y;
         if (cutEdge) {
             vertices.insert(vertices.end(), {holeX, holeY, 0.0f, holeX, holeY, -thickness});
         } else {
-            vertices.insert(vertices.end(), {x, bodyStretch * y, 0.0f, holeX, holeY, 0.0f});
+            vertices.insert(vertices.end(), {outer.x, outer.y, 0.0f, holeX, holeY, 0.0f});
         }
     }
     for (int s = 0; s < sectors; ++s) {
@@ -363,11 +502,17 @@ Mesh createSoundboard(bool cutEdge, int sectors = 96) {
         indices.insert(indices.end(), {a, a + 2, a + 1, a + 1, a + 2, a + 3});
     }
     Mesh mesh;
-    mesh.upload(vertices, indices);
+    const std::vector<glm::vec3> normals(cutEdge ? 0 : vertices.size() / 3, glm::vec3(0, 0, 1));
+    mesh.upload(vertices, indices, normals);
     return mesh;
 }
 
-int meshUsers = 0;
+GLuint program = 0;
+GLint mvpLocation = -1;
+GLint modelLocation = -1, normalMatrixLocation = -1, cameraPositionLocation = -1;
+GLint specularStrengthLocation = -1, shininessLocation = -1;
+GLint colorLocation = -1;
+GLint reliefLocation = -1;
 Mesh cube;
 Mesh neck;
 Mesh fretPlate;
@@ -380,38 +525,44 @@ Mesh tuningBall;
 Mesh bodyRibs;
 Mesh strings;
 
-void drawPart(ShaderProgram *shader, GLint reliefLocation, const glm::mat4 &root, const Mesh &mesh,
-              const glm::vec3 &offset, const glm::vec3 &scale, const glm::vec3 &color, bool relief = false) {
+void drawPart(const glm::mat4 &vp, const glm::mat4 &root, const Mesh &mesh, const glm::vec3 &offset,
+              const glm::vec3 &scale, const glm::vec3 &color, bool relief = false,
+              float specularStrength = 0.0f, float shininess = 32.0f) {
     glm::mat4 local = glm::translate(glm::mat4(1.0f), offset);
     local = glm::scale(local, scale);
-    shader->setModelMat(root * local);
-    shader->setSegColor(color);
+    const glm::mat4 model = root * local;
+    const glm::mat4 mvp = vp * model;
+    glUniformMatrix4fv(mvpLocation, 1, GL_FALSE, glm::value_ptr(mvp));
+    if (specularStrength > 0.0f) {
+        const glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model)));
+        glUniformMatrix4fv(modelLocation, 1, GL_FALSE, glm::value_ptr(model));
+        glUniformMatrix3fv(normalMatrixLocation, 1, GL_FALSE, glm::value_ptr(normalMatrix));
+    }
+    glUniform3fv(colorLocation, 1, glm::value_ptr(color));
     glUniform1i(reliefLocation, relief ? 1 : 0);
+    glUniform1f(specularStrengthLocation, specularStrength);
+    glUniform1f(shininessLocation, shininess);
     mesh.draw();
 }
 }
 
 Lute::Lute(const glm::vec3 &pos, float scale) : position(pos), rotation(0.0f), size(scale) {}
 
-Lute::~Lute() {
-    if (!initialized || --meshUsers > 0) return;
-    strings.destroy();
-    tuningBall.destroy();
-    tuningShaft.destroy();
-    bodyRibs.destroy();
-    pegboxPlate.destroy();
-    soundHoleEdge.destroy();
-    soundboard.destroy();
-    hemisphere.destroy();
-    cube.destroy();
-    neck.destroy();
-    fretPlate.destroy();
-}
-
-void Lute::init() {
-    if (initialized) return;
-    initialized = true;
-    if (meshUsers++ > 0) return;
+bool Lute::initialize() {
+    if (program) return true;
+    program = createProgram();
+    if (!program) return false;
+    mvpLocation = glGetUniformLocation(program, "uMVP");
+    modelLocation = glGetUniformLocation(program, "uModel");
+    normalMatrixLocation = glGetUniformLocation(program, "uNormalMatrix");
+    cameraPositionLocation = glGetUniformLocation(program, "uCameraPosition");
+    specularStrengthLocation = glGetUniformLocation(program, "uSpecularStrength");
+    shininessLocation = glGetUniformLocation(program, "uShininess");
+    colorLocation = glGetUniformLocation(program, "uColor");
+    reliefLocation = glGetUniformLocation(program, "uRelief");
+    GLint previousVao = 0, previousBuffer = 0;
+    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &previousVao);
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &previousBuffer);
     cube = createCube();
     neck = createNeck();
     fretPlate = createFretPlate();
@@ -423,10 +574,32 @@ void Lute::init() {
     soundboard = createSoundboard(false);
     soundHoleEdge = createSoundboard(true);
     strings = createStrings();
+    glBindVertexArray(static_cast<GLuint>(previousVao));
+    glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(previousBuffer));
+    return true;
 }
 
-void Lute::draw(ShaderProgram *shader) {
-    if (!initialized) return;
+void Lute::shutdown() {
+    strings.destroy();
+    tuningBall.destroy();
+    tuningShaft.destroy();
+    bodyRibs.destroy();
+    pegboxPlate.destroy();
+    soundHoleEdge.destroy();
+    soundboard.destroy();
+    hemisphere.destroy();
+    cube.destroy();
+    neck.destroy();
+    fretPlate.destroy();
+    if (program) glDeleteProgram(program);
+    program = 0;
+    mvpLocation = colorLocation = reliefLocation = -1;
+    modelLocation = normalMatrixLocation = cameraPositionLocation = -1;
+    specularStrengthLocation = shininessLocation = -1;
+}
+
+void Lute::draw(const glm::mat4 &vp, const glm::vec3 &cameraPosition) const {
+    if (!program) return;
     glm::mat4 root(1.0f);
     root = glm::translate(root, position);
     root = glm::rotate(root, glm::radians(rotation.x), glm::vec3(1, 0, 0));
@@ -434,25 +607,28 @@ void Lute::draw(ShaderProgram *shader) {
     root = glm::rotate(root, glm::radians(rotation.z), glm::vec3(0, 0, 1));
     root = glm::scale(root, glm::vec3(size));
 
-    glUseProgram(shader->program);
-    GLint reliefLocation = glGetUniformLocation(shader->program, "uRelief");
+    GLint previousProgram = 0, previousVao = 0;
+    glGetIntegerv(GL_CURRENT_PROGRAM, &previousProgram);
+    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &previousVao);
+    glUseProgram(program);
+    glUniform3fv(cameraPositionLocation, 1, glm::value_ptr(cameraPosition));
     const glm::vec3 bodyOffset(0.0f, bodyRadius * (1.0f - bodyStretch), 0.0f);
-    drawPart(shader, reliefLocation, root, hemisphere, bodyOffset,
-             glm::vec3(bodyRadius, bodyRadius * bodyStretch, bodyRadius), bodyColor);
-    drawPart(shader, reliefLocation, root, bodyRibs, bodyOffset, glm::vec3(1.0f), bodyColor, true);
-    drawPart(shader, reliefLocation, root, hemisphere, bodyOffset + glm::vec3(0, 0, -0.025f),
+    drawPart(vp, root, hemisphere, bodyOffset,
+             glm::vec3(bodyRadius, bodyRadius * bodyStretch, bodyRadius), bodyColor, false, 0.42f);
+    drawPart(vp, root, bodyRibs, bodyOffset, glm::vec3(1.0f), bodyColor, true, 0.42f);
+    drawPart(vp, root, hemisphere, bodyOffset + glm::vec3(0, 0, -0.025f),
              glm::vec3(0.65f, bodyRadius * bodyStretch - 0.05f, 0.65f),
              glm::vec3(0.12f, 0.065f, 0.025f));
-    drawPart(shader, reliefLocation, root, soundboard, bodyOffset, glm::vec3(bodyRadius),
-             glm::vec3(0.86f, 0.67f, 0.40f));
-    drawPart(shader, reliefLocation, root, soundHoleEdge, bodyOffset, glm::vec3(bodyRadius),
+    drawPart(vp, root, soundboard, bodyOffset, glm::vec3(bodyRadius),
+             glm::vec3(0.86f, 0.67f, 0.40f), false, 0.30f, 32.0f);
+    drawPart(vp, root, soundHoleEdge, bodyOffset, glm::vec3(bodyRadius),
              glm::vec3(0.38f, 0.22f, 0.10f));
-    drawPart(shader, reliefLocation, root, cube, bodyOffset + glm::vec3(0.0f, -0.48f, 0.025f),
+    drawPart(vp, root, cube, bodyOffset + glm::vec3(0.0f, -0.48f, 0.025f),
              glm::vec3(0.42f, 0.10f, 0.05f), glm::vec3(0.32f, 0.17f, 0.08f));
-    drawPart(shader, reliefLocation, root, neck, glm::vec3(0, (neckBottom + neckTop) * 0.5f, 0),
+    drawPart(vp, root, neck, glm::vec3(0, (neckBottom + neckTop) * 0.5f, 0),
              glm::vec3(1.0f, neckLength, 1.0f), neckColor);
     constexpr float jointStart = neckTop - 0.02f;
-    drawPart(shader, reliefLocation, root, cube, glm::vec3(0.0f, (jointStart + neckJointEnd) * 0.5f, -0.013f),
+    drawPart(vp, root, cube, glm::vec3(0.0f, (jointStart + neckJointEnd) * 0.5f, -0.013f),
              glm::vec3(pegboxWidth, neckJointEnd - jointStart, 0.026f), neckColor);
     constexpr int fretCount = 8;
     constexpr float fingerboardStart = 0.70f;
@@ -463,18 +639,18 @@ void Lute::draw(ShaderProgram *shader) {
         const float neckT = (y - neckBottom) / neckLength;
         const float radius = glm::mix(lowerNeckRadius, upperNeckRadius, neckT);
         const float plateRadius = radius + 0.012f;
-        drawPart(shader, reliefLocation, root, fretPlate, glm::vec3(0.0f, y, 0.0f),
+        drawPart(vp, root, fretPlate, glm::vec3(0.0f, y, 0.0f),
                  glm::vec3(plateRadius, 0.014f, plateRadius), glm::vec3(1.0f, 0.86f, 0.52f));
     }
-    drawPart(shader, reliefLocation, root, strings, glm::vec3(0.0f), glm::vec3(1.0f), glm::vec3(1.0f));
+    drawPart(vp, root, strings, glm::vec3(0.0f), glm::vec3(1.0f), glm::vec3(1.0f));
     for (int side = -1; side <= 1; side += 2) {
         glm::mat4 cheekRoot = glm::translate(root, glm::vec3(side * cheekOffset, 1.885f, 0.0f));
         cheekRoot = glm::rotate(cheekRoot, glm::radians(side * cheekTiltDegrees),
                                 glm::vec3(0.0f, 1.0f, 0.0f));
-        drawPart(shader, reliefLocation, cheekRoot, cube, glm::vec3(0.0f, 0.0f, -pegboxLength * 0.5f),
+        drawPart(vp, cheekRoot, cube, glm::vec3(0.0f, 0.0f, -pegboxLength * 0.5f),
                  glm::vec3(cheekWidth, 0.09f, pegboxLength), glm::vec3(0.54f, 0.32f, 0.17f));
     }
-    drawPart(shader, reliefLocation, root, pegboxPlate, glm::vec3(0.0f, 1.84f, 0.0f), glm::vec3(1.0f),
+    drawPart(vp, root, pegboxPlate, glm::vec3(0.0f, 1.84f, 0.0f), glm::vec3(1.0f),
              glm::vec3(0.46f, 0.27f, 0.14f));
     constexpr int shaftCount = stringCount;
     constexpr float shaftOverhang = 0.009f;
@@ -485,7 +661,7 @@ void Lute::draw(ShaderProgram *shader) {
         const float outerHalfWidth = cheekOffset - distance * std::tan(cheekAngle) +
                                      cheekWidth * 0.5f / std::cos(cheekAngle);
         const float extendedSide = shaft % 2 == 1 ? -1.0f : 1.0f;
-        drawPart(shader, reliefLocation, root, tuningShaft,
+        drawPart(vp, root, tuningShaft,
                  glm::vec3(extendedSide * alternatingExtension * 0.5f, shaftHeight, -distance),
                  glm::vec3(2.0f * (outerHalfWidth + shaftOverhang) + alternatingExtension,
                            shaftRadius, shaftRadius),
@@ -493,9 +669,10 @@ void Lute::draw(ShaderProgram *shader) {
         const float tipX =
             extendedSide * (outerHalfWidth + shaftOverhang + alternatingExtension - 0.004f);
         for (int lobe = -1; lobe <= 1; lobe += 2) {
-            drawPart(shader, reliefLocation, root, tuningBall, glm::vec3(tipX, shaftHeight + lobe * 0.011f, -distance),
+            drawPart(vp, root, tuningBall, glm::vec3(tipX, shaftHeight + lobe * 0.011f, -distance),
                      glm::vec3(0.016f), shaftColor, true);
         }
     }
-    glBindVertexArray(0);
+    glBindVertexArray(static_cast<GLuint>(previousVao));
+    glUseProgram(static_cast<GLuint>(previousProgram));
 }

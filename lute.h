@@ -1,7 +1,6 @@
 #pragma once
 
 #include <glm/glm.hpp>
-#include "ShaderProgram.h"
 
 class Lute {
 public:
@@ -10,13 +9,9 @@ public:
     float size;
 
     explicit Lute(const glm::vec3 &position = glm::vec3(0.0f), float size = 1.0f);
-    ~Lute();
-    Lute(const Lute &) = delete;
-    Lute &operator=(const Lute &) = delete;
 
-    void init();
-    void draw(ShaderProgram *shader);
+    static bool initialize();
+    static void shutdown();
 
-private:
-    bool initialized = false;
+    void draw(const glm::mat4 &viewProjection, const glm::vec3 &cameraPosition) const;
 };
