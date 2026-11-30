@@ -14,11 +14,13 @@ void ShaderManager::init()
     load(table, "table_mesh_vshader.glsl", "table_mesh_fshader.glsl");
     load(shadowDepth, "shadow_depth_vshader.glsl", "shadow_depth_fshader.glsl");
     load(carpet, "carpet_mesh_vshader.glsl", "carpet_mesh_fshader.glsl");
+    load(anamorph, "anamorph_mesh_vshader.glsl", "anamorph_mesh_fshader.glsl");
+    load(floor, "floor_mesh_vshader.glsl", "floor_mesh_fshader.glsl");
 }
 
 void ShaderManager::setCamera(const glm::mat4 &view, const glm::mat4 &projection)
 {
-    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet };
+    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet, &anamorph, &floor };
     for (ShaderProgram *s : all) {
         glUseProgram(s->program);
         s->setViewMat(view);
@@ -28,7 +30,7 @@ void ShaderManager::setCamera(const glm::mat4 &view, const glm::mat4 &projection
 
 void ShaderManager::setLight(const glm::vec3 &lightPos, const glm::vec3 &viewPos)
 {
-    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet };
+    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet, &anamorph, &floor };
     for (ShaderProgram *s : all) {
         glUseProgram(s->program);
         s->setLightPos(lightPos);
@@ -38,7 +40,7 @@ void ShaderManager::setLight(const glm::vec3 &lightPos, const glm::vec3 &viewPos
 
 void ShaderManager::setShadow(int unit, float farPlane)
 {
-    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet };
+    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet, &anamorph, &floor };
     for (ShaderProgram *s : all) {
         glUseProgram(s->program);
         s->setShadowMap(unit);
@@ -46,9 +48,27 @@ void ShaderManager::setShadow(int unit, float farPlane)
     }
 }
 
+void ShaderManager::setSpot(const glm::vec3 &dir, float innerCos, float outerCos)
+{
+    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet, &anamorph, &floor };
+    for (ShaderProgram *s : all) {
+        glUseProgram(s->program);
+        s->setSpot(dir, innerCos, outerCos);
+    }
+}
+
+void ShaderManager::setLightStrength(float ambient, float diffuse)
+{
+    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet, &anamorph, &floor };
+    for (ShaderProgram *s : all) {
+        glUseProgram(s->program);
+        s->setLightStrength(ambient, diffuse);
+    }
+}
+
 void ShaderManager::release()
 {
-    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet, &shadowDepth };
+    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet, &anamorph, &floor, &shadowDepth };
     for (ShaderProgram *s : all)
         glDeleteProgram(s->program);
 }

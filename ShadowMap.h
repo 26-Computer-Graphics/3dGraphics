@@ -9,7 +9,7 @@ class ShadowMap
 public:
     static constexpr int SIZE = 1024;
     static constexpr float NEAR_PLANE = 0.05f;
-    static constexpr float FAR_PLANE = 12.0f;
+    static constexpr float FAR_PLANE = 45.0f;
 
     ShadowMap() {}
     ~ShadowMap();

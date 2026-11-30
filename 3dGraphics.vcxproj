@@ -98,6 +98,8 @@
     <ClCompile Include="Table.cpp" />
     <ClCompile Include="ShadowMap.cpp" />
     <ClCompile Include="Carpet.cpp" />
+    <ClCompile Include="AnamorphCube.cpp" />
+    <ClCompile Include="Floor.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="InitShader.h" />
@@ -111,6 +113,8 @@
     <ClInclude Include="Table.h" />
     <ClInclude Include="ShadowMap.h" />
     <ClInclude Include="Carpet.h" />
+    <ClInclude Include="AnamorphCube.h" />
+    <ClInclude Include="Floor.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="fshader.glsl" />
@@ -123,6 +127,10 @@
     <None Include="shadow_depth_fshader.glsl" />
     <None Include="carpet_mesh_vshader.glsl" />
     <None Include="carpet_mesh_fshader.glsl" />
+    <None Include="anamorph_mesh_vshader.glsl" />
+    <None Include="anamorph_mesh_fshader.glsl" />
+    <None Include="floor_mesh_vshader.glsl" />
+    <None Include="floor_mesh_fshader.glsl" />
     <None Include="carpet.jpg" />
     <None Include="lute_mesh_vshader.glsl" />
     <None Include="lute_mesh_fshader.glsl" />

@@ -49,6 +49,12 @@
     <ClCompile Include="Carpet.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="AnamorphCube.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Floor.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="InitShader.h">
@@ -82,6 +88,12 @@
     <ClInclude Include="Carpet.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="AnamorphCube.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Floor.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="vshader.glsl">
@@ -110,6 +122,18 @@
       <Filter>Shader Files</Filter>
     </None>
     <None Include="carpet_mesh_fshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="anamorph_mesh_vshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="anamorph_mesh_fshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="floor_mesh_vshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="floor_mesh_fshader.glsl">
       <Filter>Shader Files</Filter>
     </None>
     <None Include="lute_mesh_vshader.glsl">

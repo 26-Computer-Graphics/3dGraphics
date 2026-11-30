@@ -23,6 +23,11 @@ public:
     GLuint isMetal;
     GLuint farPlane;
     GLuint shadowMap;
+    GLuint lightDir;
+    GLuint spotInner;
+    GLuint spotOuter;
+    GLuint ambientStrength;
+    GLuint diffuseStrength;
 
     void initShader(const char *vshader, const char *fshader);
     void setupShader()
@@ -41,6 +46,11 @@ public:
 	isMetal = glGetUniformLocation(program, "isMetal");
 	farPlane = glGetUniformLocation(program, "farPlane");
 	shadowMap = glGetUniformLocation(program, "shadowMap");
+	lightDir = glGetUniformLocation(program, "lightDir");
+	spotInner = glGetUniformLocation(program, "spotInner");
+	spotOuter = glGetUniformLocation(program, "spotOuter");
+	ambientStrength = glGetUniformLocation(program, "ambientStrength");
+	diffuseStrength = glGetUniformLocation(program, "diffuseStrength");
     }
 
     void setModelMat(const glm::mat4 &Mat) {
@@ -72,6 +82,15 @@ public:
     }
     void setShadowMap(int unit) {
 	glUniform1i(shadowMap, unit);
+    }
+    void setLightStrength(float ambient, float diffuse) {
+	glUniform1f(ambientStrength, ambient);
+	glUniform1f(diffuseStrength, diffuse);
+    }
+    void setSpot(const glm::vec3 &dir, float innerCos, float outerCos) {
+	glUniform3fv(lightDir, 1, glm::value_ptr(dir));
+	glUniform1f(spotInner, innerCos);
+	glUniform1f(spotOuter, outerCos);
     }
     void setMaterial(float spec, float shin, bool metal) {
 	glUniform1f(specular, spec);
