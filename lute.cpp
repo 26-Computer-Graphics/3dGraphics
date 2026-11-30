@@ -21,9 +21,12 @@ constexpr float cheekWidth = 0.04f;
 constexpr float cheekOffset = (pegboxWidth - cheekWidth) * 0.5f;
 constexpr float cheekTiltDegrees = 2.0f;
 constexpr float bodyStretch = 1.30f;
-constexpr float neckBottom = 0.555f;
 constexpr float neckTop = 1.85f;
-constexpr float neckLength = neckTop - neckBottom;
+constexpr int bodyRings = 48;
+const float bodyJoinAngle = std::asin(lowerNeckRadius / bodyRadius);
+const float neckBottom = bodyRadius * (1.0f - bodyStretch)
+                         + bodyRadius * bodyStretch * std::cos(bodyJoinAngle);
+const float neckLength = neckTop - neckBottom;
 constexpr float neckJointEnd = 1.93f;
 const glm::vec3 bodyColor(0.76f, 0.53f, 0.30f);
 const glm::vec3 neckColor(0.42f, 0.25f, 0.13f);
@@ -93,11 +96,22 @@ struct Mesh {
     GLuint vao = 0, vbo = 0, ebo = 0;
     GLsizei count = 0;
     std::vector<glm::vec3> normals;
-    void upload(const std::vector<float> &positions, const std::vector<unsigned int> &triangles) {
+    void upload(const std::vector<float> &positions, const std::vector<unsigned int> &triangles,
+                const std::vector<glm::vec3> &givenNormals = {}) {
         std::vector<float> vertices;
         std::vector<unsigned int> indices;
         normals.clear();
-        computeNormals(positions, triangles, vertices, indices, normals);
+        if (!givenNormals.empty() && givenNormals.size() * 3 == positions.size()) {
+            for (size_t i = 0; i < givenNormals.size(); ++i) {
+                glm::vec3 n = glm::normalize(givenNormals[i]);
+                vertices.insert(vertices.end(), {positions[3 * i], positions[3 * i + 1], positions[3 * i + 2], n.x, n.y, n.z});
+                normals.push_back(n);
+            }
+            indices = triangles;
+        }
+        else {
+            computeNormals(positions, triangles, vertices, indices, normals);
+        }
         count = static_cast<GLsizei>(indices.size());
         glGenVertexArrays(1, &vao);
         glGenBuffers(1, &vbo);
@@ -231,27 +245,36 @@ Mesh createFretPlate(int sectors = 48) {
     return mesh;
 }
 
-Mesh createHemisphere(int rings = 20, int sectors = 48) {
+glm::vec2 bodyProfile(int ring) {
+    if (ring == bodyRings) return glm::vec2(0.0f, -1.0f);
+    const float angle = bodyJoinAngle + (pi - bodyJoinAngle) * ring / bodyRings;
+    return glm::vec2(std::sin(angle), std::cos(angle));
+}
+
+Mesh createHemisphere(int sectors = 48) {
     Mesh mesh;
     std::vector<float> vertices;
+    std::vector<glm::vec3> normals;
     std::vector<unsigned int> indices;
-    for (int r = 0; r <= rings; ++r) {
-        float theta = (pi * 0.5f) * r / rings;
+    for (int r = 0; r <= bodyRings; ++r) {
+        const glm::vec2 profile = bodyProfile(r);
         for (int s = 0; s <= sectors; ++s) {
-            float phi = 2.0f * pi * s / sectors;
-            vertices.push_back(std::sin(theta) * std::cos(phi));
-            vertices.push_back(std::sin(theta) * std::sin(phi));
-            vertices.push_back(-std::cos(theta));
+            const float phi = pi * s / sectors;
+            const float z = s == 0 || s == sectors ? 0.0f : -profile.x * std::sin(phi);
+            const glm::vec3 point(profile.x * std::cos(phi), profile.y, z);
+            vertices.insert(vertices.end(), {point.x, point.y, point.z});
+            normals.push_back(point);
         }
     }
-    for (int r = 0; r < rings; ++r) {
+    for (int r = 0; r < bodyRings; ++r) {
         for (int s = 0; s < sectors; ++s) {
             unsigned int a = r * (sectors + 1) + s;
             unsigned int b = a + sectors + 1;
-            indices.insert(indices.end(), {a, b, a + 1, a + 1, b, b + 1});
+            indices.insert(indices.end(), {a, b, a + 1});
+            if (r < bodyRings - 1) indices.insert(indices.end(), {a + 1, b, b + 1});
         }
     }
-    mesh.upload(vertices, indices);
+    mesh.upload(vertices, indices, normals);
     return mesh;
 }
 
@@ -284,13 +307,14 @@ Mesh createBodyRibs() {
     constexpr int steps = 80;
     const glm::vec3 radii(bodyRadius, bodyRadius * bodyStretch, bodyRadius);
     std::vector<float> vertices;
+    std::vector<glm::vec3> normals;
     std::vector<unsigned int> indices;
     for (int rib = 0; rib < ribCount; ++rib) {
         const float phi = pi * (rib + 1) / (ribCount + 1);
         const unsigned int start = static_cast<unsigned int>(vertices.size() / 3);
         for (int step = 0; step <= steps; ++step) {
             const float t = static_cast<float>(step) / steps;
-            const float theta = 0.10f + (pi - 0.20f) * t;
+            const float theta = bodyJoinAngle + (pi - 0.10f - bodyJoinAngle) * t;
             for (int edge = -1; edge <= 1; ++edge) {
                 const float angle = phi + edge * 0.012f;
                 const glm::vec3 unit(std::sin(theta) * std::cos(angle), std::cos(theta),
@@ -299,6 +323,7 @@ Mesh createBodyRibs() {
                 const float height = edge == 0 ? 0.012f * std::sin(pi * t) : 0.0f;
                 const glm::vec3 point = radii * unit + normal * height;
                 vertices.insert(vertices.end(), {point.x, point.y, point.z});
+                normals.push_back(normal);
             }
         }
         for (int step = 0; step < steps; ++step) {
@@ -309,7 +334,7 @@ Mesh createBodyRibs() {
         }
     }
     Mesh mesh;
-    mesh.upload(vertices, indices);
+    mesh.upload(vertices, indices, normals);
     return mesh;
 }
 
@@ -411,21 +436,33 @@ Mesh createStrings() {
     return mesh;
 }
 
-Mesh createSoundboard(bool cutEdge, int sectors = 96) {
+Mesh createSoundboard(bool cutEdge) {
     constexpr float holeRadius = 0.29f;
     constexpr float holeCenterY = 0.24f;
     constexpr float thickness = 0.055f;
     std::vector<float> vertices;
     std::vector<unsigned int> indices;
+    constexpr int jointSegments = 8;
+    constexpr int sectors = bodyRings * 2 + jointSegments;
     for (int s = 0; s <= sectors; ++s) {
-        const float angle = 2.0f * pi * s / sectors;
-        const float x = std::cos(angle), y = std::sin(angle);
-        const float holeX = holeRadius * x;
-        const float holeY = holeCenterY + holeRadius * y;
+        glm::vec2 outer;
+        if (s <= 2 * bodyRings) {
+            const int ring = s <= bodyRings ? s : 2 * bodyRings - s;
+            const glm::vec2 profile = bodyProfile(ring);
+            outer = glm::vec2((s <= bodyRings ? -1.0f : 1.0f) * profile.x,
+                              bodyStretch * profile.y);
+        } else {
+            const glm::vec2 profile = bodyProfile(0);
+            const float t = static_cast<float>(s - 2 * bodyRings) / jointSegments;
+            outer = glm::vec2(glm::mix(profile.x, -profile.x, t), bodyStretch * profile.y);
+        }
+        const glm::vec2 holeDirection = glm::normalize(outer - glm::vec2(0, holeCenterY));
+        const float holeX = holeRadius * holeDirection.x;
+        const float holeY = holeCenterY + holeRadius * holeDirection.y;
         if (cutEdge) {
             vertices.insert(vertices.end(), {holeX, holeY, 0.0f, holeX, holeY, -thickness});
         } else {
-            vertices.insert(vertices.end(), {x, bodyStretch * y, 0.0f, holeX, holeY, 0.0f});
+            vertices.insert(vertices.end(), {outer.x, outer.y, 0.0f, holeX, holeY, 0.0f});
         }
     }
     for (int s = 0; s < sectors; ++s) {
@@ -433,7 +470,8 @@ Mesh createSoundboard(bool cutEdge, int sectors = 96) {
         indices.insert(indices.end(), {a, a + 2, a + 1, a + 1, a + 2, a + 3});
     }
     Mesh mesh;
-    mesh.upload(vertices, indices);
+    const std::vector<glm::vec3> normals(cutEdge ? 0 : vertices.size() / 3, glm::vec3(0, 0, 1));
+    mesh.upload(vertices, indices, normals);
     return mesh;
 }
 
@@ -452,13 +490,13 @@ Mesh strings;
 
 void drawPart(ShaderProgram *shader, GLint reliefLocation, const glm::mat4 &root, const Mesh &mesh,
               const glm::vec3 &offset, const glm::vec3 &scale, const glm::vec3 &color, bool relief = false,
-              bool metal = false) {
+              bool metal = false, float specular = 0.25f, float shininess = 16.0f) {
     glm::mat4 local = glm::translate(glm::mat4(1.0f), offset);
     local = glm::scale(local, scale);
     shader->setModelMat(root * local);
     shader->setSegColor(color);
     if (metal) shader->setMaterial(0.9f, 64.0f, true);
-    else shader->setMaterial(0.25f, 16.0f, false);
+    else shader->setMaterial(specular, shininess, false);
     glUniform1i(reliefLocation, relief ? 1 : 0);
     mesh.draw();
 }
@@ -520,13 +558,13 @@ void Lute::draw(ShaderProgram *shader) {
     GLint reliefLocation = glGetUniformLocation(shader->program, "uRelief");
     const glm::vec3 bodyOffset(0.0f, bodyRadius * (1.0f - bodyStretch), 0.0f);
     drawPart(shader, reliefLocation, root, hemisphere, bodyOffset,
-             glm::vec3(bodyRadius, bodyRadius * bodyStretch, bodyRadius), bodyColor);
-    drawPart(shader, reliefLocation, root, bodyRibs, bodyOffset, glm::vec3(1.0f), bodyColor, true);
+             glm::vec3(bodyRadius, bodyRadius * bodyStretch, bodyRadius), bodyColor, false, false, 0.42f, 32.0f);
+    drawPart(shader, reliefLocation, root, bodyRibs, bodyOffset, glm::vec3(1.0f), bodyColor, true, false, 0.42f, 32.0f);
     drawPart(shader, reliefLocation, root, hemisphere, bodyOffset + glm::vec3(0, 0, -0.025f),
              glm::vec3(0.65f, bodyRadius * bodyStretch - 0.05f, 0.65f),
              glm::vec3(0.12f, 0.065f, 0.025f));
     drawPart(shader, reliefLocation, root, soundboard, bodyOffset, glm::vec3(bodyRadius),
-             glm::vec3(0.86f, 0.67f, 0.40f));
+             glm::vec3(0.86f, 0.67f, 0.40f), false, false, 0.30f, 32.0f);
     drawPart(shader, reliefLocation, root, soundHoleEdge, bodyOffset, glm::vec3(bodyRadius),
              glm::vec3(0.38f, 0.22f, 0.10f));
     drawPart(shader, reliefLocation, root, cube, bodyOffset + glm::vec3(0.0f, -0.48f, 0.025f),
