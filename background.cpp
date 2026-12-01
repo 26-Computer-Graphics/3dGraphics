@@ -1,9 +1,6 @@
 #include "background.h"
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <Windows.h>
-#include <wincodec.h>
-#include <wrl/client.h>
+#include "ShaderProgram.h"
+#include "stb_image.h"
 #include <glad/glad.h>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -19,64 +16,30 @@
 #include <vector>
 #include <algorithm>
 
-#pragma comment(lib, "windowscodecs.lib")
-#pragma comment(lib, "ole32.lib")
-
 namespace {
 constexpr float floorHeight = -2.45f;
 constexpr float curtainHeight = 13.44f;
 constexpr float floorWidth = 13.0f * 1.41421356f;
 constexpr float floorDepth = floorWidth;
 constexpr float floorCenterZ = 2.2f;
-GLuint program = 0, vao = 0, vbo = 0, ebo = 0, floorTexture = 0, curtainTexture = 0;
-GLint mvpLocation = -1, floorPatternLocation = -1, cameraPositionLocation = -1;
-GLint floorTextureLocation = -1, floorTextureMeanLocation = -1, curtainTextureLocation = -1;
+constexpr float floorBack = -2.45f;
+constexpr float floorFront = floorCenterZ + floorDepth * 0.5f;
+constexpr float patternCenterZ = 0.9f;
+constexpr float patternHalfSize = 3.0f;
+constexpr GLsizei floorIndexCount = 6;
+GLuint vao = 0, vbo = 0, ebo = 0, floorTexture = 0, curtainTexture = 0;
 float floorTextureMean = 0.5f;
 GLsizei indexCount = 0;
 
-struct ComSession {
-    HRESULT result = CoInitializeEx(nullptr,COINIT_MULTITHREADED);
-    ~ComSession() { if (SUCCEEDED(result)) CoUninitialize(); }
-};
-
-bool loadGrayscaleTexture(GLuint &texture, const wchar_t *filename, GLint wrap, float *mean = nullptr) {
-    std::wstring path(32768,L'\0');
-    const DWORD pathLength = GetModuleFileNameW(nullptr,&path[0],static_cast<DWORD>(path.size()));
-    if (!pathLength || pathLength >= path.size()) return false;
-    path.resize(pathLength);
-    const auto separator = path.find_last_of(L"\\/");
-    if (separator == std::wstring::npos) return false;
-    path.resize(separator+1);
-    path += L"assets\\";
-    path += filename;
-
-    ComSession com;
-    if (FAILED(com.result) && com.result != RPC_E_CHANGED_MODE) return false;
-    using Microsoft::WRL::ComPtr;
-    ComPtr<IWICImagingFactory> factory;
-    ComPtr<IWICBitmapDecoder> decoder;
-    ComPtr<IWICBitmapFrameDecode> frame;
-    ComPtr<IWICFormatConverter> converter;
-    HRESULT result = CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,
-                                      IID_PPV_ARGS(factory.GetAddressOf()));
-    if (SUCCEEDED(result)) result = factory->CreateDecoderFromFilename(path.c_str(),nullptr,
-        GENERIC_READ,WICDecodeMetadataCacheOnLoad,decoder.GetAddressOf());
-    if (SUCCEEDED(result)) result = decoder->GetFrame(0,frame.GetAddressOf());
-    UINT width = 0, height = 0;
-    if (SUCCEEDED(result)) result = frame->GetSize(&width,&height);
-    if (SUCCEEDED(result) && (!width || !height || width > 4096 || height > 4096)) result = E_INVALIDARG;
-    if (SUCCEEDED(result)) result = factory->CreateFormatConverter(converter.GetAddressOf());
-    if (SUCCEEDED(result)) result = converter->Initialize(frame.Get(),GUID_WICPixelFormat8bppGray,
-        WICBitmapDitherTypeNone,nullptr,0.0,WICBitmapPaletteTypeCustom);
-    std::vector<unsigned char> pixels;
-    if (SUCCEEDED(result)) {
-        pixels.resize(static_cast<size_t>(width)*height);
-        result = converter->CopyPixels(nullptr,width,static_cast<UINT>(pixels.size()),pixels.data());
-    }
-    if (FAILED(result)) {
-        std::wcerr << L"Failed to load texture: " << path << L" (" << result << L")\n";
+bool loadGrayscaleTexture(GLuint &texture, const char *path, GLint wrap, float *mean = nullptr) {
+    int width = 0, height = 0, channels = 0;
+    unsigned char *data = stbi_load(path, &width, &height, &channels, 1);
+    if (!data) {
+        std::cerr << "Failed to load texture: " << path << '\n';
         return false;
     }
+    std::vector<unsigned char> pixels(data, data + static_cast<size_t>(width) * height);
+    stbi_image_free(data);
     if (mean) {
         std::uint64_t total = 0;
         for (unsigned char value : pixels) total += value;
@@ -90,7 +53,7 @@ bool loadGrayscaleTexture(GLuint &texture, const wchar_t *filename, GLint wrap, 
     if (!texture) return false;
     glBindTexture(GL_TEXTURE_2D,texture);
     glPixelStorei(GL_UNPACK_ALIGNMENT,1);
-    glTexImage2D(GL_TEXTURE_2D,0,GL_R8,static_cast<GLsizei>(width),static_cast<GLsizei>(height),
+    glTexImage2D(GL_TEXTURE_2D,0,GL_R8,width,height,
                  0,GL_RED,GL_UNSIGNED_BYTE,pixels.data());
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,wrap);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,wrap);
@@ -101,7 +64,7 @@ bool loadGrayscaleTexture(GLuint &texture, const wchar_t *filename, GLint wrap, 
     glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&uploadedWidth);
     glPixelStorei(GL_UNPACK_ALIGNMENT,previousAlignment);
     glBindTexture(GL_TEXTURE_2D,static_cast<GLuint>(previousTexture));
-    return uploadedWidth == static_cast<GLint>(width);
+    return uploadedWidth == width;
 }
 
 struct Vertex {
@@ -678,12 +641,12 @@ MeshBuilder createScene(const CurtainProfile &curtain = curtainProfile()) {
     mesh.indices.reserve(24 + 6 * curtainMeshColumns * curtainMeshRows);
     mesh.grid(1, 1, 2.0f, [](float u, float v) {
         return glm::vec3((u - 0.5f) * floorWidth, floorHeight,
-                         floorCenterZ + (v - 0.5f) * floorDepth);
-    }, true);
+                         floorBack + v * (floorFront - floorBack));
+    }, true, glm::vec2(1.0f, (floorFront - floorBack) / floorDepth));
     const float wallTop = floorHeight + curtainHeight + 0.08f;
     const float left = -floorWidth * 0.5f, right = floorWidth * 0.5f;
-    const float back = floorCenterZ - floorDepth * 0.5f;
-    const float front = floorCenterZ + floorDepth * 0.5f;
+    const float back = floorBack;
+    const float front = floorFront;
     mesh.quad({left,floorHeight,back}, {right,floorHeight,back},
               {right,wallTop,back}, {left,wallTop,back}, 0.0f);
     mesh.quad({left,floorHeight,front}, {left,floorHeight,back},
@@ -707,263 +670,14 @@ MeshBuilder createScene(const CurtainProfile &curtain = curtainProfile()) {
     return mesh;
 }
 
-GLuint compileShader(GLenum type, const char *source) {
-    const GLuint shader = glCreateShader(type);
-    if (!shader) return 0;
-    glShaderSource(shader, 1, &source, nullptr);
-    glCompileShader(shader);
-    GLint ok = GL_FALSE;
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
-    if (!ok) {
-        char log[2048] = {};
-        glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
-        std::cerr << "Background shader error: " << log << '\n';
-        glDeleteShader(shader);
-        return 0;
-    }
-    return shader;
-}
 }
 
 Background::Background(const glm::vec3 &pos) : position(pos) {}
 
 bool Background::initialize() {
-    if (program) return true;
-    const char *vertexSource = R"(
-        #version 330 core
-        layout(location=0) in vec3 aPosition;
-        layout(location=1) in vec3 aNormal;
-        layout(location=2) in vec2 aUV;
-        layout(location=3) in float aMaterial;
-        layout(location=4) in float aOcclusion;
-        uniform mat4 uMVP;
-        out vec3 vPosition;
-        out vec3 vNormal;
-        out vec2 vUV;
-        flat out int vMaterial;
-        out float vOcclusion;
-        void main() {
-            vPosition = aPosition;
-            vNormal = aNormal;
-            vUV = aUV;
-            vMaterial = int(aMaterial + 0.5);
-            vOcclusion = aOcclusion;
-            gl_Position = uMVP * vec4(aPosition, 1.0);
-        }
-    )";
-    const char *fragmentSource = R"(
-        #version 330 core
-        in vec3 vPosition;
-        in vec3 vNormal;
-        in vec2 vUV;
-        flat in int vMaterial;
-        in float vOcclusion;
-        uniform vec3 uFloorPattern;
-        uniform vec3 uCameraLocalPosition;
-        uniform sampler2D uFloorTexture;
-        uniform sampler2D uCurtainTexture;
-        uniform float uFloorTextureMean;
-        out vec4 FragColor;
-        float line(float distance, float width) {
-            float aa = max(fwidth(distance), 0.0002);
-            return 1.0 - smoothstep(width - aa, width + aa, abs(distance));
-        }
-        float circleOutline(float distance, float halfWidth) {
-            const float width = 0.015;
-            return line(abs(distance)-halfWidth,width);
-        }
-        vec3 triangleMosaic(float distance, float along, float cellLength, float halfWidth) {
-            float cell = along/cellLength;
-            float u = fract(cell);
-            float span = mix(1.0-u,u,mod(floor(cell),2.0));
-            float triangleDistance = abs(distance)-span*halfWidth;
-            float aa = max(fwidth(triangleDistance),0.0002);
-            float triangle = 1.0-smoothstep(-aa,aa,triangleDistance+0.006);
-            vec3 mosaic = mix(vec3(0.38,0.23,0.12),vec3(0.92,0.89,0.79),triangle);
-            float jointDistance = min(u,1.0-u)*cellLength;
-            return mix(mosaic,vec3(0.67,0.48,0.23),line(jointDistance,0.009));
-        }
-        void main() {
-            vec3 color;
-            if (vMaterial == 1) {
-                float damask = texture(uCurtainTexture,vUV).r;
-                color = mix(vec3(0.51,0.70,0.40),vec3(0.56,0.735,0.44),damask);
-            } else if (vMaterial == 2) {
-                const float outerWidth = 0.48;
-                const float diamondHalfWidth = 0.33;
-                const float patternHalfWidth = 0.11;
-                vec2 p = vPosition.xz - uFloorPattern.xy;
-                float halfSize = uFloorPattern.z;
-                float edgeDistance = halfSize - max(abs(p.x),abs(p.y));
-                float aa = max(fwidth(edgeDistance),0.0002);
-                color = vec3(0.76,0.49,0.51);
-                float outerFrame = 1.0 - smoothstep(outerWidth-aa,outerWidth+aa,edgeDistance);
-                vec2 rotated = vec2(p.x+p.y,p.y-p.x)*0.70710678;
-                float diamondHalfSize = (halfSize-outerWidth)*0.70710678-diamondHalfWidth;
-                float diamondDistance = max(abs(rotated.x),abs(rotated.y))-diamondHalfSize;
-                float circleGap = 2.0*diamondHalfWidth;
-                float circleRadius = (diamondHalfSize-2.0*diamondHalfWidth-circleGap)*0.95;
-                float radius = length(p);
-                float circleDistance = radius-circleRadius;
-                float diamondAA = max(fwidth(diamondDistance),0.0002);
-                float circleAA = max(fwidth(circleDistance),0.0002);
-                float insideDiamond = 1.0-smoothstep(-diamondAA,diamondAA,diamondDistance);
-                float outsideCircle = smoothstep(-circleAA,circleAA,circleDistance);
-                color = mix(color,vec3(0.24,0.38,0.23),insideDiamond*outsideCircle);
-                float innerFrame = line(diamondDistance,diamondHalfWidth);
-                color = mix(color,vec3(0.96,0.95,0.90),max(outerFrame,innerFrame));
-                float along;
-                if (abs(rotated.x) > abs(rotated.y))
-                    along = rotated.x > 0.0 ? rotated.y+diamondHalfSize : 5.0*diamondHalfSize-rotated.y;
-                else
-                    along = rotated.y > 0.0 ? 3.0*diamondHalfSize-rotated.x : 7.0*diamondHalfSize+rotated.x;
-                float cellsPerSide = max(2.0,2.0*floor(diamondHalfSize/(2.0*patternHalfWidth)+0.5));
-                float cellLength = 2.0*diamondHalfSize/cellsPerSide;
-                vec3 mosaic = triangleMosaic(diamondDistance,along,cellLength,patternHalfWidth);
-                color = mix(color,mosaic,line(diamondDistance,patternHalfWidth));
-                float circumference = 6.28318530718*circleRadius;
-                float circleCells = max(2.0,2.0*floor(circumference/(2.0*cellLength)+0.5));
-                float angle = radius > 0.0001 ? atan(p.y,p.x)+3.14159265359 : 0.0;
-                vec3 circleMosaic = triangleMosaic(circleDistance,angle*circleRadius,
-                                                   circumference/circleCells,patternHalfWidth);
-                color = mix(color,vec3(0.96,0.95,0.90),line(circleDistance,diamondHalfWidth));
-                color = mix(color,circleMosaic,line(circleDistance,patternHalfWidth));
-                float checkerRadius = circleRadius-2.0*diamondHalfWidth;
-                float checkerCells = max(2.0,2.0*floor(6.28318530718*checkerRadius/(2.0*diamondHalfWidth)+0.5));
-                vec2 checkerUV = vec2(angle*checkerCells/6.28318530718,
-                                      (radius-checkerRadius+diamondHalfWidth)/diamondHalfWidth);
-                vec2 waves = sin(3.14159265359*checkerUV);
-                vec2 checkerAA = max(fwidth(waves),vec2(0.0002));
-                vec2 cells = smoothstep(-checkerAA,checkerAA,waves);
-                float checker = cells.x+cells.y-2.0*cells.x*cells.y;
-                vec3 checkerColor = mix(vec3(0.96,0.95,0.90),vec3(0.12,0.13,0.11),checker);
-                color = mix(color,checkerColor,line(radius-checkerRadius,diamondHalfWidth));
-                float centerOutlines = max(circleOutline(circleDistance,diamondHalfWidth),
-                                           circleOutline(radius-checkerRadius,diamondHalfWidth));
-                color = mix(color,vec3(0.0),centerOutlines);
-                float checkerOuterRadius = checkerRadius+diamondHalfWidth;
-                float smallOuterRadius = (diamondHalfSize-diamondHalfWidth-
-                                          checkerOuterRadius*0.70710678)/(1.0+0.70710678);
-                float smallRadius = smallOuterRadius-diamondHalfWidth;
-                float smallOffset = checkerOuterRadius+smallOuterRadius;
-                vec2 smallCenter = abs(p.x) > abs(p.y)
-                    ? vec2(p.x >= 0.0 ? smallOffset : -smallOffset,0.0)
-                    : vec2(0.0,p.y >= 0.0 ? smallOffset : -smallOffset);
-                vec2 smallPoint = p-smallCenter;
-                float smallRadial = length(smallPoint);
-                float smallDistance = smallRadial-smallRadius;
-                float smallAA = max(fwidth(smallDistance),0.0002);
-                float smallFill = 1.0-smoothstep(-smallAA,smallAA,smallDistance);
-                color = mix(color,vec3(0.76,0.49,0.51),smallFill);
-                color = mix(color,vec3(0.96,0.95,0.90),line(smallDistance,diamondHalfWidth));
-                float smallCircumference = 6.28318530718*smallRadius;
-                float smallCells = max(2.0,2.0*floor(smallCircumference/(2.0*cellLength)+0.5));
-                float smallAngle = smallRadial > 0.0001 ? atan(smallPoint.y,smallPoint.x)+3.14159265359 : 0.0;
-                vec3 smallMosaic = triangleMosaic(smallDistance,smallAngle*smallRadius,
-                                                  smallCircumference/smallCells,patternHalfWidth);
-                color = mix(color,smallMosaic,line(smallDistance,patternHalfWidth));
-                color = mix(color,vec3(0.0),circleOutline(smallDistance,diamondHalfWidth));
-                float squareInnerHalfSize = halfSize-outerWidth;
-                float cornerOuterRadius = (squareInnerHalfSize-
-                    (diamondHalfSize-diamondHalfWidth)*0.70710678)/(1.0+0.70710678);
-                float cornerHalfWidth = 2.0*diamondHalfWidth;
-                float cornerPatternHalfWidth = 2.0*patternHalfWidth;
-                float cornerRadius = cornerOuterRadius-cornerHalfWidth;
-                float cornerOffset = squareInnerHalfSize-cornerOuterRadius;
-                vec2 cornerCenter = vec2(p.x >= 0.0 ? cornerOffset : -cornerOffset,
-                                         p.y >= 0.0 ? cornerOffset : -cornerOffset);
-                vec2 cornerPoint = p-cornerCenter;
-                float cornerRadial = length(cornerPoint);
-                float cornerDistance = cornerRadial-cornerRadius;
-                float cornerAA = max(fwidth(cornerDistance),0.0002);
-                float cornerInnerDistance = cornerDistance+cornerHalfWidth;
-                float cornerFill = 1.0-smoothstep(-cornerAA,cornerAA,cornerInnerDistance);
-                float cornerCoverage = 1.0-smoothstep(-cornerAA,cornerAA,cornerRadial-cornerOuterRadius);
-                color = mix(color,vec3(0.96,0.95,0.90),cornerCoverage);
-                float cornerCircumference = 6.28318530718*cornerRadius;
-                float cornerCellLength = 2.0*cellLength;
-                float cornerCells = max(2.0,2.0*floor(cornerCircumference/(2.0*cornerCellLength)+0.5));
-                float cornerAngle = cornerRadial > 0.0001 ? atan(cornerPoint.y,cornerPoint.x)+3.14159265359 : 0.0;
-                vec3 cornerMosaic = triangleMosaic(cornerDistance,cornerAngle*cornerRadius,
-                                                   cornerCircumference/cornerCells,cornerPatternHalfWidth);
-                color = mix(color,cornerMosaic,line(cornerDistance,cornerPatternHalfWidth));
-                color = mix(color,vec3(0.96,0.95,0.90),cornerFill);
-                color = mix(color,vec3(0.0),circleOutline(cornerDistance,cornerHalfWidth));
-                float mottling = texture(uFloorTexture,vUV).r-uFloorTextureMean;
-                color *= 1.0+0.65*mottling;
-            } else color = vec3(0.30,0.28,0.23);
-            vec3 normal = normalize(vNormal);
-            if (!gl_FrontFacing) normal = -normal;
-            vec3 light = normalize(vec3(-0.45,0.8,0.7));
-            float diffuse = max(dot(normal,light),0.0);
-            float shade = 0.55+0.45*diffuse;
-            if (vMaterial == 1) {
-                shade = (0.44+0.56*diffuse) * vOcclusion;
-            }
-            vec3 shadedColor = color*shade;
-            if (vMaterial == 1) {
-                vec3 toCamera = uCameraLocalPosition-vPosition;
-                vec3 viewDirection = toCamera/max(length(toCamera),0.0001);
-                vec3 halfVector = light+viewDirection;
-                halfVector /= max(length(halfVector),0.0001);
-                float nDotV = clamp(dot(normal,viewDirection),0.0,1.0);
-                float nDotH = clamp(dot(normal,halfVector),0.0,1.0);
-                float softHighlight = 0.10*pow(nDotH,8.0);
-                float fiberSheen = 0.05*pow(1.0-nDotV,3.0);
-                vec3 sheenTint = mix(color,vec3(0.92,0.94,0.85),0.35);
-                shadedColor += sheenTint*(softHighlight+fiberSheen)*diffuse*vOcclusion*step(0.0001,nDotV);
-            } else if (vMaterial == 2) {
-                vec3 toLight = vec3(-3.8,2.0,-5.5)-vPosition;
-                vec3 lightDirection = normalize(toLight);
-                vec3 toCamera = uCameraLocalPosition-vPosition;
-                vec3 viewDirection = toCamera/max(length(toCamera),0.0001);
-                vec3 halfVector = lightDirection+viewDirection;
-                halfVector /= max(length(halfVector),0.0001);
-                float nDotL = max(dot(normal,lightDirection),0.0);
-                float nDotV = max(dot(normal,viewDirection),0.0);
-                float nDotH = max(dot(normal,halfVector),0.0);
-                float attenuation = 1.0/(1.0+0.015*dot(toLight,toLight));
-                float reflection = 1.1*pow(nDotH,96.0)+0.12*pow(nDotH,20.0);
-                shadedColor += vec3(1.0,0.98,0.94)*reflection*nDotL*attenuation*step(0.0001,nDotV);
-            }
-            FragColor = vec4(shadedColor,1.0);
-        }
-    )";
-    const GLuint vertex = compileShader(GL_VERTEX_SHADER, vertexSource);
-    const GLuint fragment = compileShader(GL_FRAGMENT_SHADER, fragmentSource);
-    if (!vertex || !fragment) {
-        if (vertex) glDeleteShader(vertex);
-        if (fragment) glDeleteShader(fragment);
-        return false;
-    }
-    program = glCreateProgram();
-    if (!program) {
-        glDeleteShader(vertex);
-        glDeleteShader(fragment);
-        return false;
-    }
-    glAttachShader(program, vertex);
-    glAttachShader(program, fragment);
-    glLinkProgram(program);
-    glDeleteShader(vertex);
-    glDeleteShader(fragment);
-    GLint ok = GL_FALSE;
-    glGetProgramiv(program, GL_LINK_STATUS, &ok);
-    if (!ok) {
-        char log[2048] = {};
-        glGetProgramInfoLog(program, sizeof(log), nullptr, log);
-        std::cerr << "Background link error: " << log << '\n';
-        shutdown();
-        return false;
-    }
-    mvpLocation = glGetUniformLocation(program,"uMVP");
-    floorPatternLocation = glGetUniformLocation(program,"uFloorPattern");
-    cameraPositionLocation = glGetUniformLocation(program,"uCameraLocalPosition");
-    floorTextureLocation = glGetUniformLocation(program,"uFloorTexture");
-    floorTextureMeanLocation = glGetUniformLocation(program,"uFloorTextureMean");
-    curtainTextureLocation = glGetUniformLocation(program,"uCurtainTexture");
-    if (!loadGrayscaleTexture(floorTexture,L"marble_stains.png",GL_CLAMP_TO_EDGE,&floorTextureMean) ||
-        !loadGrayscaleTexture(curtainTexture,L"curtain_damask.png",GL_REPEAT)) {
+    if (vao) return true;
+    if (!loadGrayscaleTexture(floorTexture,"assets/marble_stains.png",GL_CLAMP_TO_EDGE,&floorTextureMean) ||
+        !loadGrayscaleTexture(curtainTexture,"assets/curtain_damask.png",GL_REPEAT)) {
         shutdown();
         return false;
     }
@@ -998,39 +712,33 @@ void Background::shutdown() {
     if (ebo) glDeleteBuffers(1,&ebo);
     if (vbo) glDeleteBuffers(1,&vbo);
     if (vao) glDeleteVertexArrays(1,&vao);
-    if (program) glDeleteProgram(program);
-    program = vao = vbo = ebo = floorTexture = curtainTexture = 0;
+    vao = vbo = ebo = floorTexture = curtainTexture = 0;
     indexCount = 0;
-    mvpLocation = floorPatternLocation = cameraPositionLocation = -1;
-    floorTextureLocation = floorTextureMeanLocation = curtainTextureLocation = -1;
     floorTextureMean = 0.5f;
 }
 
-void Background::draw(const glm::mat4 &viewProjection, const glm::vec3 &cameraPosition) const {
-    if (!program) return;
-    GLint previousProgram = 0, previousVao = 0, previousActiveTexture = 0, previousTexture = 0, previousCurtainTexture = 0;
-    glGetIntegerv(GL_CURRENT_PROGRAM,&previousProgram);
+void Background::draw(ShaderProgram *shader, bool withFloor) const {
+    if (!vao) return;
+    GLint previousVao = 0, previousActiveTexture = 0, previousTexture = 0, previousCurtainTexture = 0;
     glGetIntegerv(GL_VERTEX_ARRAY_BINDING,&previousVao);
     glGetIntegerv(GL_ACTIVE_TEXTURE,&previousActiveTexture);
     glActiveTexture(GL_TEXTURE0);
     glGetIntegerv(GL_TEXTURE_BINDING_2D,&previousTexture);
     glBindTexture(GL_TEXTURE_2D,floorTexture);
-    glActiveTexture(GL_TEXTURE1);
+    glActiveTexture(GL_TEXTURE2);
     glGetIntegerv(GL_TEXTURE_BINDING_2D,&previousCurtainTexture);
     glBindTexture(GL_TEXTURE_2D,curtainTexture);
-    glUseProgram(program);
-    glUniform1i(floorTextureLocation,0);
-    glUniform1i(curtainTextureLocation,1);
-    glUniform1f(floorTextureMeanLocation,floorTextureMean);
-    glUniform3f(floorPatternLocation,0.0f,floorCenterZ,floorWidth*0.5f);
-    const glm::vec3 cameraLocalPosition = cameraPosition-position;
-    glUniform3fv(cameraPositionLocation,1,glm::value_ptr(cameraLocalPosition));
+    glUseProgram(shader->program);
+    glUniform1i(glGetUniformLocation(shader->program,"floorTexture"),0);
+    glUniform1i(glGetUniformLocation(shader->program,"curtainTexture"),2);
+    glUniform1f(glGetUniformLocation(shader->program,"floorTextureMean"),floorTextureMean);
+    glUniform3f(glGetUniformLocation(shader->program,"floorPattern"),0.0f,patternCenterZ,patternHalfSize);
+    shader->setMaterial(0.35f,96.0f,false);
+    shader->setModelMat(glm::translate(glm::mat4(1.0f),position));
     glBindVertexArray(vao);
-    const glm::mat4 mvp = viewProjection * glm::translate(glm::mat4(1.0f),position);
-    glUniformMatrix4fv(mvpLocation,1,GL_FALSE,glm::value_ptr(mvp));
-    glDrawElements(GL_TRIANGLES,indexCount,GL_UNSIGNED_INT,nullptr);
+    const GLsizei skipped = withFloor ? 0 : floorIndexCount;
+    glDrawElements(GL_TRIANGLES,indexCount-skipped,GL_UNSIGNED_INT,reinterpret_cast<const void *>(skipped*sizeof(unsigned int)));
     glBindVertexArray(static_cast<GLuint>(previousVao));
-    glUseProgram(static_cast<GLuint>(previousProgram));
     glBindTexture(GL_TEXTURE_2D,static_cast<GLuint>(previousCurtainTexture));
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D,static_cast<GLuint>(previousTexture));

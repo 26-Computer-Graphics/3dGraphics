@@ -1,4 +1,5 @@
 #include "pipe_bundle.h"
+#include "ShaderProgram.h"
 #include <glad/glad.h>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -10,10 +11,7 @@
 #include <limits>
 
 namespace {
-GLuint program = 0, vao = 0, vbo = 0, ebo = 0;
-GLint mvpLocation = -1, modelLocation = -1, colorLocation = -1, rimColorLocation = -1;
-GLint cameraPositionLocation = -1, specularStrengthLocation = -1;
-GLint radiusToLengthLocation = -1, holesLocation = -1, cutHolesLocation = -1;
+GLuint vao = 0, vbo = 0, ebo = 0;
 GLsizei pipeIndexCount = 0, bandIndexCount = 0;
 size_t pipeVertexCount = 0;
 constexpr int radialSegments = 32;
@@ -362,22 +360,6 @@ glm::mat4 cylinderModel(const Cylinder &shape) {
                        static_cast<float>(shape.radius), static_cast<float>(2.0 * shape.halfLength)));
 }
 
-GLuint compileShader(GLenum type, const char *source) {
-    const GLuint shader = glCreateShader(type);
-    if (!shader) return 0;
-    glShaderSource(shader, 1, &source, nullptr);
-    glCompileShader(shader);
-    GLint ok = GL_FALSE;
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
-    if (!ok) {
-        char log[2048] = {};
-        glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
-        std::cerr << "PipeBundle shader error: " << log << '\n';
-        glDeleteShader(shader);
-        return 0;
-    }
-    return shader;
-}
 }
 
 struct PipeBundle::Layout {
@@ -394,120 +376,7 @@ std::vector<std::weak_ptr<PipeBundle::Layout>> PipeBundle::layouts;
 PipeBundle::PipeBundle(const glm::vec3 &pos) : position(pos) {}
 
 bool PipeBundle::initialize() {
-    if (program) return true;
-    const char *vertexSource = R"(
-        #version 330 core
-        layout(location=0) in vec3 aPosition;
-        layout(location=1) in vec3 aNormal;
-        layout(location=2) in float aInner;
-        layout(location=3) in float aHoleOffset;
-        layout(location=4) in float aContactShade;
-        uniform mat4 uMVP;
-        uniform mat4 uModel;
-        uniform float uRadiusToLength;
-        out vec3 vPosition;
-        out vec3 vWorldPosition;
-        out vec3 vNormal;
-        out float vInner;
-        out float vHoleWall;
-        flat out int vEndFace;
-        out float vContactShade;
-        void main() {
-            vPosition = aPosition;
-            vPosition.z += aHoleOffset * uRadiusToLength;
-            vWorldPosition = vec3(uModel * vec4(vPosition, 1.0));
-            vec3 normal = aNormal;
-            vHoleWall = step(1.5, aInner);
-            if (vHoleWall > 0.5) normal.z /= uRadiusToLength;
-            vNormal = transpose(inverse(mat3(uModel))) * normal;
-            vInner = min(aInner, 1.0);
-            vEndFace = aInner < 0.5 && abs(aNormal.z) > 0.5 ? 1 : 0;
-            vContactShade = aContactShade;
-            gl_Position = uMVP * vec4(vPosition, 1.0);
-        }
-    )";
-    const char *fragmentSource = R"(
-        #version 330 core
-        in vec3 vPosition;
-        in vec3 vWorldPosition;
-        in vec3 vNormal;
-        in float vInner;
-        in float vHoleWall;
-        flat in int vEndFace;
-        in float vContactShade;
-        uniform vec3 uColor;
-        uniform vec3 uRimColor;
-        uniform vec3 uCameraPosition;
-        uniform float uSpecularStrength;
-        uniform float uRadiusToLength;
-        uniform vec2 uHoles[7];
-        uniform bool uCutHoles;
-        out vec4 FragColor;
-        void main() {
-            if (uCutHoles && vPosition.y > 0.0 && vHoleWall < 0.5) {
-                for (int i = 0; i < 7; ++i) {
-                    vec2 distance = vec2(vPosition.x, (vPosition.z - uHoles[i].x) / uRadiusToLength);
-                    if (dot(distance, distance) < uHoles[i].y * uHoles[i].y) discard;
-                }
-            }
-            vec3 normal = normalize(vNormal);
-            if (!gl_FrontFacing) normal = -normal;
-            vec3 lightDirection = normalize(vec3(-0.45, 0.8, 0.7));
-            float diffuse = max(dot(normal, lightDirection), 0.0);
-            float shade = (0.55 + 0.45 * diffuse) * mix(1.0, 0.28, vInner);
-            vec3 materialColor = uCutHoles && vEndFace != 0 ? uRimColor : uColor;
-            vec3 color = materialColor * shade;
-            if (uSpecularStrength > 0.0 && vInner < 0.5) {
-                vec3 glossLightDirection = normalize(vec3(-0.45, 0.8, -0.7));
-                vec3 toCamera = uCameraPosition - vWorldPosition;
-                vec3 viewDirection = toCamera / max(length(toCamera), 0.0001);
-                vec3 halfVector = glossLightDirection + viewDirection;
-                halfVector /= max(length(halfVector), 0.0001);
-                float nDotL = max(dot(normal, glossLightDirection), 0.0);
-                float nDotV = max(dot(normal, viewDirection), 0.0);
-                float specular = pow(max(dot(normal, halfVector), 0.0), 32.0);
-                color += vec3(1.0, 0.98, 0.94) * uSpecularStrength * specular * nDotL
-                         * step(0.0001, nDotV);
-            }
-            FragColor = vec4(color * vContactShade, 1.0);
-        }
-    )";
-    const GLuint vertex = compileShader(GL_VERTEX_SHADER, vertexSource);
-    const GLuint fragment = compileShader(GL_FRAGMENT_SHADER, fragmentSource);
-    if (!vertex || !fragment) {
-        if (vertex) glDeleteShader(vertex);
-        if (fragment) glDeleteShader(fragment);
-        return false;
-    }
-    program = glCreateProgram();
-    if (!program) {
-        glDeleteShader(vertex);
-        glDeleteShader(fragment);
-        return false;
-    }
-    glAttachShader(program, vertex);
-    glAttachShader(program, fragment);
-    glLinkProgram(program);
-    glDeleteShader(vertex);
-    glDeleteShader(fragment);
-    GLint ok = GL_FALSE;
-    glGetProgramiv(program, GL_LINK_STATUS, &ok);
-    if (!ok) {
-        char log[2048] = {};
-        glGetProgramInfoLog(program, sizeof(log), nullptr, log);
-        std::cerr << "PipeBundle link error: " << log << '\n';
-        shutdown();
-        return false;
-    }
-    mvpLocation = glGetUniformLocation(program, "uMVP");
-    modelLocation = glGetUniformLocation(program, "uModel");
-    colorLocation = glGetUniformLocation(program, "uColor");
-    rimColorLocation = glGetUniformLocation(program, "uRimColor");
-    cameraPositionLocation = glGetUniformLocation(program, "uCameraPosition");
-    specularStrengthLocation = glGetUniformLocation(program, "uSpecularStrength");
-    radiusToLengthLocation = glGetUniformLocation(program, "uRadiusToLength");
-    holesLocation = glGetUniformLocation(program, "uHoles[0]");
-    cutHolesLocation = glGetUniformLocation(program, "uCutHoles");
+    if (vao) return true;
     meshData = createPipe();
     Mesh &mesh = meshData;
     pipeIndexCount = static_cast<GLsizei>(mesh.indices.size());
@@ -554,11 +423,7 @@ void PipeBundle::shutdown() {
     if (ebo) glDeleteBuffers(1, &ebo);
     if (vbo) glDeleteBuffers(1, &vbo);
     if (vao) glDeleteVertexArrays(1, &vao);
-    if (program) glDeleteProgram(program);
-    program = vao = vbo = ebo = 0;
-    mvpLocation = modelLocation = colorLocation = rimColorLocation = -1;
-    cameraPositionLocation = specularStrengthLocation = -1;
-    radiusToLengthLocation = holesLocation = cutHolesLocation = -1;
+    vao = vbo = ebo = 0;
     pipeIndexCount = bandIndexCount = 0;
     pipeVertexCount = 0;
     meshData = Mesh{};
@@ -610,8 +475,8 @@ void PipeBundle::prepareLayout() const {
     }
 }
 
-void PipeBundle::draw(const glm::mat4 &viewProjection, const glm::vec3 &cameraPosition) const {
-    if (!program) return;
+void PipeBundle::draw(ShaderProgram *shader) const {
+    if (!vao) return;
     prepareLayout();
     if (!layout->shadeBuffer) return;
     glm::mat4 root = glm::translate(glm::mat4(1.0f), position);
@@ -619,24 +484,24 @@ void PipeBundle::draw(const glm::mat4 &viewProjection, const glm::vec3 &cameraPo
     root = glm::rotate(root, glm::radians(rotation.y), glm::vec3(0, 1, 0));
     root = glm::rotate(root, glm::radians(rotation.z), glm::vec3(0, 0, 1));
     root = glm::scale(root, glm::vec3(glm::max(size, 0.001f)));
-    GLint previousProgram = 0, previousVao = 0, previousBuffer = 0;
-    glGetIntegerv(GL_CURRENT_PROGRAM, &previousProgram);
+    GLint previousVao = 0, previousBuffer = 0;
     glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &previousVao);
     glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &previousBuffer);
-    glUseProgram(program);
-    glUniform3fv(cameraPositionLocation, 1, glm::value_ptr(cameraPosition));
+    glUseProgram(shader->program);
+    const GLint rimColorLocation = glGetUniformLocation(shader->program, "rimColor");
+    const GLint radiusToLengthLocation = glGetUniformLocation(shader->program, "radiusToLength");
+    const GLint holesLocation = glGetUniformLocation(shader->program, "holes[0]");
+    const GLint cutHolesLocation = glGetUniformLocation(shader->program, "cutHoles");
     glUniform3fv(rimColorLocation, 1, glm::value_ptr(rimColor));
     glBindVertexArray(vao);
     glBindBuffer(GL_ARRAY_BUFFER, layout->shadeBuffer);
     glUniform2fv(holesLocation, static_cast<GLsizei>(holes.size()), glm::value_ptr(holes[0]));
     const auto drawPart = [&](const glm::mat4 &model, const glm::vec3 &material, bool isBand) {
-        const glm::mat4 mvp = viewProjection * model;
-        glUniform3fv(colorLocation, 1, glm::value_ptr(material));
-        glUniform1f(specularStrengthLocation, isBand ? 0.0f : 0.50f);
-        glUniform1i(cutHolesLocation, isBand ? GL_FALSE : GL_TRUE);
+        shader->setSegColor(material);
+        shader->setMaterial(isBand ? 0.0f : 0.50f, 32.0f, false);
+        glUniform1i(cutHolesLocation, isBand ? 0 : 1);
         glUniform1f(radiusToLengthLocation, glm::length(glm::vec3(model[0])) / glm::length(glm::vec3(model[2])));
-        glUniformMatrix4fv(mvpLocation, 1, GL_FALSE, glm::value_ptr(mvp));
-        glUniformMatrix4fv(modelLocation, 1, GL_FALSE, glm::value_ptr(model));
+        shader->setModelMat(model);
         const size_t offset = isBand ? pipeIndexCount * sizeof(unsigned int) : 0;
         glDrawElements(GL_TRIANGLES, isBand ? bandIndexCount : pipeIndexCount, GL_UNSIGNED_INT,
                        reinterpret_cast<const void *>(offset));
@@ -649,5 +514,4 @@ void PipeBundle::draw(const glm::mat4 &viewProjection, const glm::vec3 &cameraPo
     }
     glBindVertexArray(static_cast<GLuint>(previousVao));
     glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(previousBuffer));
-    glUseProgram(static_cast<GLuint>(previousProgram));
 }

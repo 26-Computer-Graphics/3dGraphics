@@ -25,6 +25,7 @@ public:
     void init();                                                // build meshes + textures, upload to GPU
     void setTransform(const glm::vec3& pos, float scale = 1.0f);// position and scale
     void draw(ShaderProgram* shader);
+    std::vector<glm::vec3> getNormals() const;
     void setSphereTexture(GLuint tex);                          // replace the star map (optional)
 
 private:
@@ -38,6 +39,7 @@ private:
         float specular = 0.5f;
         float shininess = 32.0f;
         GLuint texture = 0;                  // 0 means no texture
+        std::vector<glm::vec3> normals;
     };
 
     std::vector<Part> parts_;

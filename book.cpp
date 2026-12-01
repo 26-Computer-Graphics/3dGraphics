@@ -1,5 +1,6 @@
 #include "book.h"
 #include "book_pose_data.h"
+#include "ShaderProgram.h"
 #include <glad/glad.h>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -10,8 +11,7 @@
 #include <algorithm>
 
 namespace {
-GLuint program = 0, vao = 0, vbo = 0, ebo = 0;
-GLint mvpLocation = -1, colorLocation = -1;
+GLuint vao = 0, vbo = 0, ebo = 0;
 constexpr std::array<float, 24> cubeVertices = {
     -0.5f, -0.5f, -0.5f, 0.5f, -0.5f, -0.5f, 0.5f, 0.5f, -0.5f, -0.5f, 0.5f, -0.5f,
     -0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f, 0.5f, 0.5f, 0.5f, -0.5f, 0.5f, 0.5f};
@@ -534,22 +534,6 @@ float bookmarkHitFraction(const glm::mat4 &frame, const glm::vec3 &start, const 
     return nearest;
 }
 
-GLuint compileShader(GLenum type, const char *source) {
-    const GLuint shader = glCreateShader(type);
-    if (!shader) return 0;
-    glShaderSource(shader, 1, &source, nullptr);
-    glCompileShader(shader);
-    GLint ok = GL_FALSE;
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
-    if (!ok) {
-        char log[2048] = {};
-        glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
-        std::cerr << "Book shader error: " << log << '\n';
-        glDeleteShader(shader);
-        return 0;
-    }
-    return shader;
-}
 }
 
 Book::Book(const glm::vec3 &pos, const glm::vec3 &extent, bool withBookmark)
@@ -570,57 +554,7 @@ Book::Book(const glm::vec3 &pos, const glm::vec3 &extent, bool withBookmark)
 }
 
 bool Book::initialize() {
-    if (program) return true;
-    const char *vertexSource = R"(
-        #version 330 core
-        layout (location = 0) in vec3 aPos;
-        uniform mat4 uMVP;
-        out vec3 vPosition;
-        void main() {
-            vPosition = aPos;
-            gl_Position = uMVP * vec4(aPos, 1.0);
-        }
-    )";
-    const char *fragmentSource = R"(
-        #version 330 core
-        in vec3 vPosition;
-        uniform vec3 uColor;
-        out vec4 FragColor;
-        void main() {
-            vec3 normal = normalize(cross(dFdx(vPosition), dFdy(vPosition)));
-            float shade = 0.65 + 0.35 * abs(dot(normal, normalize(vec3(0.4, 1.0, 0.7))));
-            FragColor = vec4(uColor * shade, 1.0);
-        }
-    )";
-    const GLuint vertex = compileShader(GL_VERTEX_SHADER, vertexSource);
-    const GLuint fragment = compileShader(GL_FRAGMENT_SHADER, fragmentSource);
-    if (!vertex || !fragment) {
-        if (vertex) glDeleteShader(vertex);
-        if (fragment) glDeleteShader(fragment);
-        return false;
-    }
-    program = glCreateProgram();
-    if (!program) {
-        glDeleteShader(vertex);
-        glDeleteShader(fragment);
-        return false;
-    }
-    glAttachShader(program, vertex);
-    glAttachShader(program, fragment);
-    glLinkProgram(program);
-    glDeleteShader(vertex);
-    glDeleteShader(fragment);
-    GLint ok = GL_FALSE;
-    glGetProgramiv(program, GL_LINK_STATUS, &ok);
-    if (!ok) {
-        char log[2048] = {};
-        glGetProgramInfoLog(program, sizeof(log), nullptr, log);
-        std::cerr << "Book link error: " << log << '\n';
-        shutdown();
-        return false;
-    }
-    mvpLocation = glGetUniformLocation(program, "uMVP");
-    colorLocation = glGetUniformLocation(program, "uColor");
+    if (vao) return true;
     const unsigned int indices[] = {0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4,
                                     3, 7, 6, 3, 6, 2, 1, 2, 6, 1, 6, 5, 0, 4, 7, 0, 7, 3};
     GLint previousVao = 0, previousBuffer = 0;
@@ -654,9 +588,7 @@ void Book::shutdown() {
     if (ebo) glDeleteBuffers(1, &ebo);
     if (vbo) glDeleteBuffers(1, &vbo);
     if (vao) glDeleteVertexArrays(1, &vao);
-    if (program) glDeleteProgram(program);
-    program = vao = vbo = ebo = 0;
-    mvpLocation = colorLocation = -1;
+    vao = vbo = ebo = 0;
 }
 
 bool Book::pagePosesMatch() const {
@@ -1050,30 +982,29 @@ bool Book::hit(const glm::vec3 &rayStart, const glm::vec3 &rayEnd, float *distan
     return std::isfinite(nearest);
 }
 
-void Book::draw(const glm::mat4 &viewProjection) const {
-    if (!program) return;
+void Book::draw(ShaderProgram *shader) const {
+    if (!vao) return;
     refreshPages(0);
-    GLint previousProgram = 0, previousVao = 0, previousBuffer = 0;
-    glGetIntegerv(GL_CURRENT_PROGRAM, &previousProgram);
+    GLint previousVao = 0, previousBuffer = 0;
     glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &previousVao);
     glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &previousBuffer);
-    glUseProgram(program);
+    glUseProgram(shader->program);
+    shader->setMaterial(0.12f, 16.0f, false);
     glBindVertexArray(vao);
     float spineLength = 0.0f;
     const auto geometry = parts(spineLength, openingAngle);
     const glm::vec3 paperColor(0.96f, 0.93f, 0.84f);
     for (size_t i = 0; i < geometry.size(); ++i) {
         if (i == 1 || i >= 3) continue;
-        const glm::mat4 mvp = viewProjection * geometry[i];
-        glUniform3fv(colorLocation, 1, glm::value_ptr(i < 3 ? color : paperColor));
-        glUniformMatrix4fv(mvpLocation, 1, GL_FALSE, glm::value_ptr(mvp));
+        shader->setSegColor(i < 3 ? color : paperColor);
+        shader->setModelMat(geometry[i]);
         glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, nullptr);
     }
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    glUniformMatrix4fv(mvpLocation, 1, GL_FALSE, glm::value_ptr(viewProjection));
+    shader->setModelMat(glm::mat4(1.0f));
     const auto drawCurve = [&](const auto &vertices, const glm::vec3 &material) {
         glBufferSubData(GL_ARRAY_BUFFER, 24 * sizeof(float), vertices.size() * sizeof(float), vertices.data());
-        glUniform3fv(colorLocation, 1, glm::value_ptr(material));
+        shader->setSegColor(material);
         const bool isSpine = vertices.size() == CurvedVertices{}.size();
         const size_t start = 36 + (isSpine ? 0 : curveIndices.size());
         constexpr size_t sideCount = curveSegments * pageRingSize * 6;
@@ -1086,10 +1017,10 @@ void Book::draw(const glm::mat4 &viewProjection) const {
         else {
             for (size_t row = 0; row < curveSegments; ++row) {
                 const glm::vec3 edgeColor = material * (row % 4 == 0 ? 0.965f : 1.0f);
-                glUniform3fv(colorLocation, 1, glm::value_ptr(edgeColor));
+                shader->setSegColor(edgeColor);
                 drawRange(start + row * pageRingSize * 6, pageRingSize * 6);
             }
-            glUniform3fv(colorLocation, 1, glm::value_ptr(material));
+            shader->setSegColor(material);
             drawRange(start + sideCount, 2 * capCount);
         }
     };
@@ -1099,18 +1030,16 @@ void Book::draw(const glm::mat4 &viewProjection) const {
     drawCurve(pageMeshes[1], paperColor);
     if (bookmarkEnabled) {
         const glm::vec3 bookmarkColor(0.66f, 0.44f, 0.20f);
-        glUniform3fv(colorLocation, 1, glm::value_ptr(bookmarkColor));
+        shader->setSegColor(bookmarkColor);
         const auto ruler = setSquareParts(bookmarkFrame);
         for (size_t arm = 0; arm < ruler.size(); ++arm) {
             const glm::mat4 &part = ruler[arm];
             const auto vertices = setSquareVertices(part, arm);
             glBufferSubData(GL_ARRAY_BUFFER, sizeof(cubeVertices), sizeof(vertices), vertices.data());
-            const glm::mat4 mvp = viewProjection * part;
-            glUniformMatrix4fv(mvpLocation, 1, GL_FALSE, glm::value_ptr(mvp));
+            shader->setModelMat(part);
             glDrawElementsBaseVertex(GL_TRIANGLES, 36, GL_UNSIGNED_INT, nullptr, 8);
         }
     }
     glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(previousBuffer));
     glBindVertexArray(static_cast<GLuint>(previousVao));
-    glUseProgram(static_cast<GLuint>(previousProgram));
 }

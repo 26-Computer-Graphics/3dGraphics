@@ -4,6 +4,8 @@
 #include <array>
 #include <vector>
 
+class ShaderProgram;
+
 class Book {
 public:
     glm::vec3 position;
@@ -26,7 +28,7 @@ public:
     void update(float deltaTime);
     bool hit(const glm::vec3 &rayStart, const glm::vec3 &rayEnd,
              float *distance = nullptr) const;
-    void draw(const glm::mat4 &viewProjection) const;
+    void draw(ShaderProgram *shader) const;
 
 private:
     struct PagePose {

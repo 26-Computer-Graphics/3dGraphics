@@ -4,6 +4,8 @@
 #include <memory>
 #include <vector>
 
+class ShaderProgram;
+
 class PipeBundle {
 public:
     struct Pipe {
@@ -27,7 +29,7 @@ public:
 
     static bool initialize();
     static void shutdown();
-    void draw(const glm::mat4 &viewProjection, const glm::vec3 &cameraPosition) const;
+    void draw(ShaderProgram *shader) const;
 
 private:
     struct Layout;
