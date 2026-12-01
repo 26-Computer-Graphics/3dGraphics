@@ -13,6 +13,7 @@ public:
     float bracketAngle  = 140.0f;
     float rodAngle      = -35.0f;
     float semisAngle    = 0.0f;
+    float baseAngle     = 0.0f;
 
     glm::mat4 modelTransform = glm::mat4(1.0f);
 

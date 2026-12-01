@@ -1,5 +1,6 @@
 #pragma once
 
+#include <vector>
 #include "ShaderProgram.h"
 
 class ShaderManager
@@ -13,6 +14,12 @@ public:
     ShaderProgram carpet;
     ShaderProgram anamorph;
     ShaderProgram floor;
+    ShaderProgram quadrant;
+    ShaderProgram polyhedralSundial;
+    ShaderProgram cylinderDial;
+    ShaderProgram book;
+    ShaderProgram pipeBundle;
+    ShaderProgram background;
 
     void init();
     void setCamera(const glm::mat4 &view, const glm::mat4 &projection);
@@ -24,4 +31,5 @@ public:
 
 private:
     void load(ShaderProgram &shader, const char *vshader, const char *fshader);
+    std::vector<ShaderProgram *> litPrograms();
 };

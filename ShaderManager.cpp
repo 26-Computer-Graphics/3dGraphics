@@ -6,6 +6,12 @@ void ShaderManager::load(ShaderProgram &shader, const char *vshader, const char 
     shader.setupShader();
 }
 
+std::vector<ShaderProgram *> ShaderManager::litPrograms()
+{
+    return { &torquetum, &lute, &celestialGlobe, &table, &carpet, &anamorph, &floor,
+             &quadrant, &polyhedralSundial, &cylinderDial, &book, &pipeBundle, &background };
+}
+
 void ShaderManager::init()
 {
     load(torquetum, "torquetum_mesh_vshader.glsl", "torquetum_mesh_fshader.glsl");
@@ -16,12 +22,17 @@ void ShaderManager::init()
     load(carpet, "carpet_mesh_vshader.glsl", "carpet_mesh_fshader.glsl");
     load(anamorph, "anamorph_mesh_vshader.glsl", "anamorph_mesh_fshader.glsl");
     load(floor, "floor_mesh_vshader.glsl", "floor_mesh_fshader.glsl");
+    load(quadrant, "celestialglobe_mesh_vshader.glsl", "celestialglobe_mesh_fshader.glsl");
+    load(polyhedralSundial, "celestialglobe_mesh_vshader.glsl", "celestialglobe_mesh_fshader.glsl");
+    load(cylinderDial, "celestialglobe_mesh_vshader.glsl", "celestialglobe_mesh_fshader.glsl");
+    load(book, "book_mesh_vshader.glsl", "book_mesh_fshader.glsl");
+    load(pipeBundle, "pipebundle_mesh_vshader.glsl", "pipebundle_mesh_fshader.glsl");
+    load(background, "background_mesh_vshader.glsl", "background_mesh_fshader.glsl");
 }
 
 void ShaderManager::setCamera(const glm::mat4 &view, const glm::mat4 &projection)
 {
-    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet, &anamorph, &floor };
-    for (ShaderProgram *s : all) {
+    for (ShaderProgram *s : litPrograms()) {
         glUseProgram(s->program);
         s->setViewMat(view);
         s->setProjMat(projection);
@@ -30,8 +41,7 @@ void ShaderManager::setCamera(const glm::mat4 &view, const glm::mat4 &projection
 
 void ShaderManager::setLight(const glm::vec3 &lightPos, const glm::vec3 &viewPos)
 {
-    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet, &anamorph, &floor };
-    for (ShaderProgram *s : all) {
+    for (ShaderProgram *s : litPrograms()) {
         glUseProgram(s->program);
         s->setLightPos(lightPos);
         s->setViewPos(viewPos);
@@ -40,8 +50,7 @@ void ShaderManager::setLight(const glm::vec3 &lightPos, const glm::vec3 &viewPos
 
 void ShaderManager::setShadow(int unit, float farPlane)
 {
-    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet, &anamorph, &floor };
-    for (ShaderProgram *s : all) {
+    for (ShaderProgram *s : litPrograms()) {
         glUseProgram(s->program);
         s->setShadowMap(unit);
         s->setFarPlane(farPlane);
@@ -50,8 +59,7 @@ void ShaderManager::setShadow(int unit, float farPlane)
 
 void ShaderManager::setSpot(const glm::vec3 &dir, float innerCos, float outerCos)
 {
-    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet, &anamorph, &floor };
-    for (ShaderProgram *s : all) {
+    for (ShaderProgram *s : litPrograms()) {
         glUseProgram(s->program);
         s->setSpot(dir, innerCos, outerCos);
     }
@@ -59,8 +67,7 @@ void ShaderManager::setSpot(const glm::vec3 &dir, float innerCos, float outerCos
 
 void ShaderManager::setLightStrength(float ambient, float diffuse)
 {
-    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet, &anamorph, &floor };
-    for (ShaderProgram *s : all) {
+    for (ShaderProgram *s : litPrograms()) {
         glUseProgram(s->program);
         s->setLightStrength(ambient, diffuse);
     }
@@ -68,7 +75,7 @@ void ShaderManager::setLightStrength(float ambient, float diffuse)
 
 void ShaderManager::release()
 {
-    ShaderProgram *all[] = { &torquetum, &lute, &celestialGlobe, &table, &carpet, &anamorph, &floor, &shadowDepth };
-    for (ShaderProgram *s : all)
+    for (ShaderProgram *s : litPrograms())
         glDeleteProgram(s->program);
+    glDeleteProgram(shadowDepth.program);
 }

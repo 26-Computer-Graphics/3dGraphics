@@ -160,8 +160,8 @@ void PolyhedralSundial::init() {
 
     // 2) the block: bottom square (y = 0), top square (y = HH); tilted around Z and X, then lowered
     //    until its lowest corner touches the table (y = 0)
-    const glm::mat4 tilt = glm::rotate(I, glm::radians(14.0f), glm::vec3(0, 0, 1))
-                         * glm::rotate(I, glm::radians(-8.0f), glm::vec3(1, 0, 0));
+    const glm::mat4 tilt = glm::rotate(I, glm::radians(tiltZ), glm::vec3(0, 0, 1))
+                         * glm::rotate(I, glm::radians(tiltX), glm::vec3(1, 0, 0));
     glm::vec3 corner[8] = {
         { -HB, 0, -HB }, {  HB, 0, -HB }, {  HB, 0,  HB }, { -HB, 0,  HB },
         { -HT, HH, -HT }, {  HT, HH, -HT }, {  HT, HH,  HT }, { -HT, HH,  HT } };

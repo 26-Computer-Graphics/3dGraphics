@@ -2,6 +2,8 @@
 
 #include <glm/glm.hpp>
 
+class ShaderProgram;
+
 class Background {
 public:
     glm::vec3 position;
@@ -10,5 +12,5 @@ public:
 
     static bool initialize();
     static void shutdown();
-    void draw(const glm::mat4 &viewProjection, const glm::vec3 &cameraPosition) const;
+    void draw(ShaderProgram *shader, bool withFloor = true) const;
 };

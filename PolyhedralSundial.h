@@ -29,6 +29,9 @@ public:
                       float yawDegrees = 0.0f);                         // position, scale, rotation around Y
     void draw(GLuint program) const;                                    // program: shader program id in use
 
+    float tiltZ = 14.0f;
+    float tiltX = -8.0f;
+
 private:
     struct Vertex { glm::vec3 pos; glm::vec3 normal; glm::vec2 uv; };
 

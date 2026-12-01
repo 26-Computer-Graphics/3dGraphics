@@ -46,10 +46,33 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="ShadowMap.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Carpet.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="AnamorphCube.cpp">
+    <ClCompile Include="AnamorphSkull.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Skull.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Quadrant.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="PolyhedralSundial.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="CylinderDial.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="book.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="pipe_bundle.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="background.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Floor.cpp">
@@ -85,10 +108,36 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ShadowMap.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="Carpet.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="AnamorphCube.h">
+    <ClInclude Include="AnamorphSkull.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Skull.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Quadrant.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="PolyhedralSundial.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="CylinderDial.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="book.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="book_pose_data.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="pipe_bundle.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="background.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Floor.h">
@@ -118,6 +167,8 @@
       <Filter>Shader Files</Filter>
     </None>
     <None Include="shadow_depth_fshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
     <None Include="carpet_mesh_vshader.glsl">
       <Filter>Shader Files</Filter>
     </None>
@@ -146,6 +197,24 @@
       <Filter>Shader Files</Filter>
     </None>
     <None Include="celestialglobe_mesh_fshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="book_mesh_vshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="book_mesh_fshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="pipebundle_mesh_vshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="pipebundle_mesh_fshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="background_mesh_vshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="background_mesh_fshader.glsl">
       <Filter>Shader Files</Filter>
     </None>
   </ItemGroup>

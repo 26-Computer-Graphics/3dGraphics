@@ -69,7 +69,7 @@ void Torquetum::draw(ShaderProgram *shader)
     mat4 I(1.0f);
 
     glUseProgram(shader->program);
-    mat4 M_base = modelTransform;
+    mat4 M_base = glm::rotate(modelTransform, glm::radians(baseAngle), Y);
     drawPart(base, glm::translate(M_base, vec3(0, BASE_T * 0.5f, 0)), woodColor, shader);
 
     mat4 M_hinge = glm::translate(M_base, vec3(0, BASE_T, BASE_D * 0.5f));
@@ -79,6 +79,7 @@ void Torquetum::draw(ShaderProgram *shader)
     drawPart(strut, M_hinge * strutTransform(BASE_D * 0.85f, equatorAngle), brassColor, shader, true);
 
     mat4 M_top = glm::translate(M_plate, vec3(BASE_D * 0.5f, PLATE_T, 0));
+    M_top = glm::rotate(M_top, glm::radians(-baseAngle), Y);
     drawPart(disk, M_top, diskColor, shader);
 
     float topH = DISK_H + DISK_R * tanf(glm::radians(eclipticAngle));
