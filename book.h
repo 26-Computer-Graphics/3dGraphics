@@ -4,10 +4,10 @@
 #include <array>
 #include <vector>
 
-class ShaderProgram;
-
 class Book {
 public:
+    enum class PageImage { None, SmallBook, BigBook };
+
     glm::vec3 position;
     glm::vec3 rotation;
     glm::vec3 dimensions;
@@ -15,6 +15,14 @@ public:
     float spineHeight = 0.30f;
     float spineTilt = 0.0f;
     glm::vec3 color;
+    glm::vec3 paperEdgeColor{0.74f, 0.58f, 0.28f};
+    bool opensFromRight = false;
+    bool equalPageThickness = false;
+    bool fixedSpine = false;
+    float lowerPageShare = 17.0f / 26.0f;
+    float bookmarkScale = 1.0f;
+    float bookmarkThicknessScale = 1.0f;
+    PageImage pageImage = PageImage::None;
 
     explicit Book(const glm::vec3 &position = glm::vec3(0.0f),
                   const glm::vec3 &dimensions = glm::vec3(0.50f, 0.04f, 0.675f),
@@ -26,9 +34,10 @@ public:
     void setOpen(bool value, bool animate = true);
     void useFixedPagePoses(float maximumAngle = 90.0f, float sag = 0.0f);
     void update(float deltaTime);
+    bool handleClick(const glm::vec3 &rayStart, const glm::vec3 &rayEnd);
     bool hit(const glm::vec3 &rayStart, const glm::vec3 &rayEnd,
              float *distance = nullptr) const;
-    void draw(ShaderProgram *shader) const;
+    void draw(const glm::mat4 &viewProjection, const glm::vec3 &cameraPosition) const;
 
 private:
     struct PagePose {
@@ -40,6 +49,10 @@ private:
     float upperPageSag = 0.0f;
     std::array<glm::mat4, 5> bakedRestFrames{};
     std::array<float, 2> bakedLayerGaps{};
+    float bakedBindingRing = 20.0f;
+    float bakedBookmarkScale = 1.0f;
+    float bakedBookmarkThicknessScale = 1.0f;
+    bool bakedFixedSpine = false;
     bool open = false;
     float openingAngle = 0.0f;
     bool closingContact = false;
@@ -59,4 +72,6 @@ private:
     void refreshBakedPages() const;
     void refreshPages(int iterations) const;
     std::array<glm::mat4, 5> parts(float &spineLength, float angle) const;
+    glm::mat4 displayTransform() const;
+    float pageBindingRing() const;
 };
