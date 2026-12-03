@@ -5,7 +5,7 @@
 //   - thin brass meridian hoop, ecliptic hoop, horizon band, axis rod and pole caps
 //   - four turned brass legs on a low wooden base plate (procedural wood texture)
 // No external model or image is used: everything is generated in code.
-// draw() takes the ShaderProgram that holds this model's shader.
+// draw() takes only the shader program id (GLuint).
 // Call init() once, after glfwMakeContextCurrent + gladLoad.
 // Origin of the model = center of the sphere (sphere radius 0.5).
 // ============================================================
@@ -13,7 +13,6 @@
 #include <vector>
 #include <glad/glad.h>
 #include <glm/glm.hpp>
-#include "ShaderProgram.h"
 
 class CelestialGlobe {
 public:
@@ -23,10 +22,23 @@ public:
     CelestialGlobe& operator=(const CelestialGlobe&) = delete;
 
     void init();                                                // build meshes + textures, upload to GPU
-    void setTransform(const glm::vec3& pos, float scale = 1.0f);// position and scale
-    void draw(ShaderProgram* shader);
-    std::vector<glm::vec3> getNormals() const;
+    void setTransform(const glm::vec3& pos, float scale = 1.0f,
+                      float yawDegrees = 0.0f);                 // position, scale, rotation around Y
+    void draw(GLuint program) const;                            // program: shader program id in use
     void setSphereTexture(GLuint tex);                          // replace the star map (optional)
+
+    // ---- interaction (built in: the main program only needs init / setTransform / draw) ----
+    // draw() reads the keyboard itself and advances the spin by real time, so nothing else must be called.
+    //   default keys:  G = auto spin on/off,  ',' and '.' = turn the globe by hand (rarely used by other code)
+    // Optional settings (all can be ignored):
+    void setInputEnabled(bool on) { inputEnabled_ = on; }                    // false = ignore the keyboard
+    void setSpinKeys(int toggleKey, int leftKey, int rightKey) {             // GLFW_KEY_* codes
+        keyToggle_ = toggleKey; keyLeft_ = leftKey; keyRight_ = rightKey; }
+    void setAutoSpin(bool on) { autoSpin_ = on; }                            // slow automatic spin
+    bool autoSpin() const { return autoSpin_; }
+    void setSpinSpeed(float degPerSec) { spinSpeed_ = degPerSec; }           // auto spin speed
+    void spin(float deltaDegrees);                                           // turn by code (e.g. from a mouse drag)
+    float spinAngle() const { return spinDeg_; }
 
 private:
     struct Vertex { glm::vec3 pos; glm::vec3 normal; glm::vec2 uv; };
@@ -39,13 +51,21 @@ private:
         float specular = 0.5f;
         float shininess = 32.0f;
         GLuint texture = 0;                  // 0 means no texture
-        std::vector<glm::vec3> normals;
     };
 
     std::vector<Part> parts_;
     size_t sphereIndex_ = 0;                 // index of the star-map sphere in parts_
     GLuint starTex_ = 0, woodTex_ = 0;       // textures owned by this class
     glm::mat4 model_ = glm::mat4(1.0f);
+    // spin state (mutable: draw() is const but advances the animation by real time)
+    mutable float spinDeg_ = 0.0f;           // current rotation of the sphere (degrees)
+    mutable double lastTime_ = -1.0;         // time of the previous draw() (seconds)
+    mutable bool toggleWasDown_ = false;     // for detecting a single key press
+    mutable bool autoSpin_ = true;           // auto spin starts ON so the interaction is visible at once
+    float spinSpeed_ = 12.0f;                // automatic spin speed (degrees per second)
+    bool inputEnabled_ = true;
+    int keyToggle_ = 71, keyLeft_ = 44, keyRight_ = 46;     // GLFW_KEY_G, GLFW_KEY_COMMA, GLFW_KEY_PERIOD
+    void updateInteraction() const;          // called at the start of draw()
     bool initialized_ = false;
 
     void addPart(const std::vector<Vertex>& v, const std::vector<unsigned>& idx,

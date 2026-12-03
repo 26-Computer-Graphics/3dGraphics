@@ -1,4 +1,5 @@
 #include "CelestialGlobe.h"
+#include <GLFW/glfw3.h>
 
 #include <algorithm>
 #include <cmath>
@@ -10,12 +11,12 @@
 // ------------------------------------------------------------
 // NOTE: if the team shader uses different names, change only these strings
 // ------------------------------------------------------------
-static const char* U_MODEL = "model";              // mat4
-static const char* U_COLOR = "material.color";     // vec3
-static const char* U_SPECULAR = "material.specular";  // float
+static const char* U_MODEL     = "model";              // mat4
+static const char* U_COLOR     = "material.color";     // vec3
+static const char* U_SPECULAR  = "material.specular";  // float
 static const char* U_SHININESS = "material.shininess"; // float
-static const char* U_USE_TEX = "useTexture";         // int(bool)
-static const char* U_SAMPLER = "tex";                // sampler2D (texture unit 0)
+static const char* U_USE_TEX   = "useTexture";         // int(bool)
+static const char* U_SAMPLER   = "tex";                // sampler2D (texture unit 0)
 // vertex attribute locations: must match layout(location=...) in the shader
 static const GLuint LOC_POS = 0, LOC_NORMAL = 1, LOC_UV = 2;
 
@@ -24,95 +25,95 @@ static const GLuint LOC_POS = 0, LOC_NORMAL = 1, LOC_UV = 2;
 // ------------------------------------------------------------
 namespace {
 
-    struct Rng {
-        unsigned s;
-        explicit Rng(unsigned seed) : s(seed ? seed : 1u) {}
-        unsigned next() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
-        float f() { return (float)(next() & 0xFFFFFF) / 16777216.0f; }   // [0,1)
-    };
+struct Rng {
+    unsigned s;
+    explicit Rng(unsigned seed) : s(seed ? seed : 1u) {}
+    unsigned next() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
+    float f() { return (float)(next() & 0xFFFFFF) / 16777216.0f; }   // [0,1)
+};
 
-    float hash2(int x, int y, int seed) {
-        unsigned h = (unsigned)x * 374761393u + (unsigned)y * 668265263u + (unsigned)seed * 2147483647u;
-        h = (h ^ (h >> 13)) * 1274126177u;
-        h ^= h >> 16;
-        return (float)(h & 0xFFFFFF) / 16777216.0f;
+float hash2(int x, int y, int seed) {
+    unsigned h = (unsigned)x * 374761393u + (unsigned)y * 668265263u + (unsigned)seed * 2147483647u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    h ^= h >> 16;
+    return (float)(h & 0xFFFFFF) / 16777216.0f;
+}
+
+// value noise that repeats every px (x) and py (y) cells
+float noisePeriodic(float x, float y, int px, int py, int seed) {
+    int ix = (int)std::floor(x), iy = (int)std::floor(y);
+    float fx = x - ix, fy = y - iy;
+    fx = fx * fx * (3.0f - 2.0f * fx);
+    fy = fy * fy * (3.0f - 2.0f * fy);
+    auto wrap = [](int v, int p) { v %= p; return v < 0 ? v + p : v; };
+    int x0 = wrap(ix, px), x1 = wrap(ix + 1, px), y0 = wrap(iy, py), y1 = wrap(iy + 1, py);
+    float a = hash2(x0, y0, seed), b = hash2(x1, y0, seed);
+    float c = hash2(x0, y1, seed), d = hash2(x1, y1, seed);
+    float top = a + (b - a) * fx, bot = c + (d - c) * fx;
+    return top + (bot - top) * fy;
+}
+
+inline float clamp01(float x) { return x < 0.0f ? 0.0f : (x > 1.0f ? 1.0f : x); }
+
+// alpha-blend a color (0..1) onto pixel (x wraps horizontally)
+void blendPx(unsigned char* px, int w, int h, int x, int y, float r, float g, float b, float a) {
+    if (y < 0 || y >= h) return;
+    x %= w; if (x < 0) x += w;
+    unsigned char* p = px + ((size_t)y * w + x) * 3;
+    float col[3] = { r, g, b };
+    for (int k = 0; k < 3; ++k) {
+        float v = p[k] * (1.0f - a) + col[k] * 255.0f * a;
+        p[k] = (unsigned char)(v < 0.0f ? 0.0f : (v > 255.0f ? 255.0f : v));
     }
+}
 
-    // value noise that repeats every px (x) and py (y) cells
-    float noisePeriodic(float x, float y, int px, int py, int seed) {
-        int ix = (int)std::floor(x), iy = (int)std::floor(y);
-        float fx = x - ix, fy = y - iy;
-        fx = fx * fx * (3.0f - 2.0f * fx);
-        fy = fy * fy * (3.0f - 2.0f * fy);
-        auto wrap = [](int v, int p) { v %= p; return v < 0 ? v + p : v; };
-        int x0 = wrap(ix, px), x1 = wrap(ix + 1, px), y0 = wrap(iy, py), y1 = wrap(iy + 1, py);
-        float a = hash2(x0, y0, seed), b = hash2(x1, y0, seed);
-        float c = hash2(x0, y1, seed), d = hash2(x1, y1, seed);
-        float top = a + (b - a) * fx, bot = c + (d - c) * fx;
-        return top + (bot - top) * fy;
-    }
-
-    inline float clamp01(float x) { return x < 0.0f ? 0.0f : (x > 1.0f ? 1.0f : x); }
-
-    // alpha-blend a color (0..1) onto pixel (x wraps horizontally)
-    void blendPx(unsigned char* px, int w, int h, int x, int y, float r, float g, float b, float a) {
-        if (y < 0 || y >= h) return;
-        x %= w; if (x < 0) x += w;
-        unsigned char* p = px + ((size_t)y * w + x) * 3;
-        float col[3] = { r, g, b };
-        for (int k = 0; k < 3; ++k) {
-            float v = p[k] * (1.0f - a) + col[k] * 255.0f * a;
-            p[k] = (unsigned char)(v < 0.0f ? 0.0f : (v > 255.0f ? 255.0f : v));
+void disc(unsigned char* px, int w, int h, float cx, float cy, float rad,
+          float r, float g, float b, float a) {
+    int y0 = (int)std::floor(cy - rad - 1.0f), y1 = (int)std::ceil(cy + rad + 1.0f);
+    int x0 = (int)std::floor(cx - rad - 1.0f), x1 = (int)std::ceil(cx + rad + 1.0f);
+    for (int y = y0; y <= y1; ++y) {
+        if (y < 0 || y >= h) continue;
+        for (int x = x0; x <= x1; ++x) {
+            float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
+            float cov = clamp01(rad - std::sqrt(dx * dx + dy * dy) + 0.5f);
+            if (cov > 0.0f) blendPx(px, w, h, x, y, r, g, b, a * cov);
         }
     }
+}
 
-    void disc(unsigned char* px, int w, int h, float cx, float cy, float rad,
-        float r, float g, float b, float a) {
-        int y0 = (int)std::floor(cy - rad - 1.0f), y1 = (int)std::ceil(cy + rad + 1.0f);
-        int x0 = (int)std::floor(cx - rad - 1.0f), x1 = (int)std::ceil(cx + rad + 1.0f);
-        for (int y = y0; y <= y1; ++y) {
-            if (y < 0 || y >= h) continue;
-            for (int x = x0; x <= x1; ++x) {
-                float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
-                float cov = clamp01(rad - std::sqrt(dx * dx + dy * dy) + 0.5f);
-                if (cov > 0.0f) blendPx(px, w, h, x, y, r, g, b, a * cov);
-            }
+// soft round blob: opacity falls off smoothly toward the edge (no hard outline)
+void blob(unsigned char* px, int w, int h, float cx, float cy, float rad,
+          float r, float g, float b, float a) {
+    int y0 = (int)std::floor(cy - rad), y1 = (int)std::ceil(cy + rad);
+    int x0 = (int)std::floor(cx - rad), x1 = (int)std::ceil(cx + rad);
+    for (int y = y0; y <= y1; ++y) {
+        if (y < 0 || y >= h) continue;
+        for (int x = x0; x <= x1; ++x) {
+            float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
+            float t = 1.0f - std::sqrt(dx * dx + dy * dy) / rad;
+            if (t <= 0.0f) continue;
+            blendPx(px, w, h, x, y, r, g, b, a * t * t * (3.0f - 2.0f * t));
         }
     }
+}
 
-    // soft round blob: opacity falls off smoothly toward the edge (no hard outline)
-    void blob(unsigned char* px, int w, int h, float cx, float cy, float rad,
-        float r, float g, float b, float a) {
-        int y0 = (int)std::floor(cy - rad), y1 = (int)std::ceil(cy + rad);
-        int x0 = (int)std::floor(cx - rad), x1 = (int)std::ceil(cx + rad);
-        for (int y = y0; y <= y1; ++y) {
-            if (y < 0 || y >= h) continue;
-            for (int x = x0; x <= x1; ++x) {
-                float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
-                float t = 1.0f - std::sqrt(dx * dx + dy * dy) / rad;
-                if (t <= 0.0f) continue;
-                blendPx(px, w, h, x, y, r, g, b, a * t * t * (3.0f - 2.0f * t));
-            }
-        }
+void line(unsigned char* px, int w, int h, float x0, float y0, float x1, float y1,
+          float thickness, float r, float g, float b, float a) {
+    float dx = x1 - x0, dy = y1 - y0;
+    float len = std::sqrt(dx * dx + dy * dy);
+    int steps = std::max(1, (int)std::ceil(len / 0.6f));
+    for (int i = 0; i <= steps; ++i) {
+        float t = (float)i / steps;
+        disc(px, w, h, x0 + dx * t, y0 + dy * t, thickness * 0.5f, r, g, b, a);
     }
+}
 
-    void line(unsigned char* px, int w, int h, float x0, float y0, float x1, float y1,
-        float thickness, float r, float g, float b, float a) {
-        float dx = x1 - x0, dy = y1 - y0;
-        float len = std::sqrt(dx * dx + dy * dy);
-        int steps = std::max(1, (int)std::ceil(len / 0.6f));
-        for (int i = 0; i <= steps; ++i) {
-            float t = (float)i / steps;
-            disc(px, w, h, x0 + dx * t, y0 + dy * t, thickness * 0.5f, r, g, b, a);
-        }
-    }
-
-    // random point on the sphere in texture coordinates (uniform on the sphere surface)
-    void randomStarPos(Rng& rng, int w, int h, float& x, float& y) {
-        const float PI = glm::pi<float>();
-        x = rng.f() * w;
-        y = (std::asin(2.0f * rng.f() - 1.0f) / PI + 0.5f) * h;
-    }
+// random point on the sphere in texture coordinates (uniform on the sphere surface)
+void randomStarPos(Rng& rng, int w, int h, float& x, float& y) {
+    const float PI = glm::pi<float>();
+    x = rng.f() * w;
+    y = (std::asin(2.0f * rng.f() - 1.0f) / PI + 0.5f) * h;
+}
 
 } // namespace
 
@@ -132,8 +133,8 @@ void CelestialGlobe::destroy(Part& p) {
 }
 
 void CelestialGlobe::addPart(const std::vector<Vertex>& v, const std::vector<unsigned>& idx,
-    const glm::mat4& local, const glm::vec3& color,
-    float specular, float shininess, GLuint texture) {
+                             const glm::mat4& local, const glm::vec3& color,
+                             float specular, float shininess, GLuint texture) {
     Part p;
     upload(p, v, idx);
     p.local = local;
@@ -220,27 +221,50 @@ void CelestialGlobe::setSphereTexture(GLuint tex) {
     if (sphereIndex_ < parts_.size()) parts_[sphereIndex_].texture = tex;
 }
 
-void CelestialGlobe::setTransform(const glm::vec3& pos, float scale) {
+void CelestialGlobe::setTransform(const glm::vec3& pos, float scale, float yawDegrees) {
     model_ = glm::translate(glm::mat4(1.0f), pos);
+    model_ = glm::rotate(model_, glm::radians(yawDegrees), glm::vec3(0, 1, 0));
     model_ = glm::scale(model_, glm::vec3(scale));
 }
 
-// ---------- drawing ----------
-void CelestialGlobe::draw(ShaderProgram* shader) {
-    glUseProgram(shader->program);
-    for (const Part& p : parts_) drawPart(p, shader->program);
+// ---------- interaction ----------
+void CelestialGlobe::spin(float deltaDegrees) {
+    spinDeg_ = std::fmod(spinDeg_ + deltaDegrees, 360.0f);
 }
 
-std::vector<glm::vec3> CelestialGlobe::getNormals() const {
-    std::vector<glm::vec3> normals;
-    for (const Part& p : parts_) normals.insert(normals.end(), p.normals.begin(), p.normals.end());
-    return normals;
+// Advances the spin using real time. It is safe to call several times per frame (for example a shadow pass
+// and a normal pass): the second call sees almost no elapsed time and changes nothing visible.
+void CelestialGlobe::updateInteraction() const {
+    const double now = glfwGetTime();
+    float dt = lastTime_ < 0.0 ? 0.0f : (float)(now - lastTime_);
+    lastTime_ = now;
+    if (dt > 0.1f) dt = 0.1f;                                  // no big jump after a pause
+
+    GLFWwindow* win = inputEnabled_ ? glfwGetCurrentContext() : nullptr;
+    if (win) {
+        const bool down = glfwGetKey(win, keyToggle_) == GLFW_PRESS;
+        if (down && !toggleWasDown_) autoSpin_ = !autoSpin_;   // one toggle per key press
+        toggleWasDown_ = down;
+        float dir = 0.0f;
+        if (glfwGetKey(win, keyLeft_)  == GLFW_PRESS) dir -= 1.0f;
+        if (glfwGetKey(win, keyRight_) == GLFW_PRESS) dir += 1.0f;
+        if (dir != 0.0f) spinDeg_ = std::fmod(spinDeg_ + dir * 60.0f * dt, 360.0f);
+    }
+    if (autoSpin_) spinDeg_ = std::fmod(spinDeg_ + spinSpeed_ * dt, 360.0f);
+}
+
+// ---------- drawing ----------
+void CelestialGlobe::draw(GLuint program) const {
+    updateInteraction();                           // keyboard + animation, so main needs no extra calls
+    for (const Part& p : parts_) drawPart(p, program);
 }
 
 void CelestialGlobe::drawPart(const Part& p, GLuint program) const {
     if (!p.vao) return;                            // do nothing before init()
 
-    const glm::mat4 m = model_ * p.local;
+    glm::mat4 m = model_ * p.local;
+    if (&p == &parts_[sphereIndex_])               // only the star-map sphere turns; the frame stays still
+        m = m * glm::rotate(glm::mat4(1.0f), glm::radians(spinDeg_), glm::vec3(0, 1, 0));
     glUniformMatrix4fv(glGetUniformLocation(program, U_MODEL), 1, GL_FALSE, glm::value_ptr(m));
     glUniform3fv(glGetUniformLocation(program, U_COLOR), 1, glm::value_ptr(p.color));
     glUniform1f(glGetUniformLocation(program, U_SPECULAR), p.specular);
@@ -279,8 +303,6 @@ void CelestialGlobe::upload(Part& p, const std::vector<Vertex>& v, const std::ve
 
     glBindVertexArray(0);
     p.indexCount = (GLsizei)idx.size();
-    p.normals.clear();
-    for (const Vertex& vert : v) p.normals.push_back(vert.normal);
 }
 
 GLuint CelestialGlobe::createTexture(const std::vector<unsigned char>& rgb, int w, int h) {
@@ -300,7 +322,7 @@ GLuint CelestialGlobe::createTexture(const std::vector<unsigned char>& rgb, int 
 
 // ---------- mesh generation ----------
 void CelestialGlobe::makeSphere(float radius, int stacks, int sectors,
-    std::vector<Vertex>& verts, std::vector<unsigned>& idx) {
+                                std::vector<Vertex>& verts, std::vector<unsigned>& idx) {
     const float PI = glm::pi<float>();
     unsigned base0 = (unsigned)verts.size();
     for (int i = 0; i <= stacks; ++i) {
@@ -322,7 +344,7 @@ void CelestialGlobe::makeSphere(float radius, int stacks, int sectors,
 }
 
 void CelestialGlobe::makeTorus(float R, float r, int rings, int sides,
-    std::vector<Vertex>& verts, std::vector<unsigned>& idx) {
+                               std::vector<Vertex>& verts, std::vector<unsigned>& idx) {
     const float PI = glm::pi<float>();
     unsigned base0 = (unsigned)verts.size();
     for (int i = 0; i <= rings; ++i) {
@@ -344,7 +366,7 @@ void CelestialGlobe::makeTorus(float R, float r, int rings, int sides,
 
 // cylinder: centered at the origin, height h. side + top/bottom caps
 void CelestialGlobe::makeCylinder(float r, float h, int sectors,
-    std::vector<Vertex>& verts, std::vector<unsigned>& idx) {
+                                  std::vector<Vertex>& verts, std::vector<unsigned>& idx) {
     const float PI = glm::pi<float>();
     const float hy = h * 0.5f;
 
@@ -384,7 +406,7 @@ void CelestialGlobe::makeCylinder(float r, float h, int sectors,
 // surface of revolution around the Y axis.
 // Normals are averaged between neighbouring profile segments unless the corner is sharp.
 void CelestialGlobe::makeLathe(const std::vector<glm::vec2>& prof, int sectors,
-    std::vector<Vertex>& verts, std::vector<unsigned>& idx) {
+                               std::vector<Vertex>& verts, std::vector<unsigned>& idx) {
     const float PI = glm::pi<float>();
     const int n = (int)prof.size();
     if (n < 2) return;
