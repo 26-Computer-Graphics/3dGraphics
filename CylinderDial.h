@@ -7,6 +7,12 @@
 // Same interface as the other exhibits: init() / setTransform() / draw(GLuint program).
 // Call init() once, after glfwMakeContextCurrent + gladLoad.
 // Origin of the model = bottom center of the foot (y = 0 is the table top). Height is about 0.45.
+//
+// INTERACTION (built in; the main program only needs init / setTransform / draw):
+//   click the sundial with the left mouse button and the gnomon arm on top turns smoothly by 30 degrees
+//   around the column (12 clicks = one full turn). A click means: press and release without moving the mouse
+//   (camera drags do not count). The click test draws the sundial once into a hidden buffer with the program
+//   that draw() receives, so it needs no knowledge of the team's camera or shader names.
 // ============================================================
 #include <cstddef>
 #include <vector>
@@ -25,6 +31,11 @@ public:
                       float yawDegrees = 0.0f);                         // position, scale, rotation around Y
     void draw(GLuint program) const;                                    // program: shader program id in use
 
+    // ---- optional settings (all can be ignored) ----
+    void turnNext() { targetYaw_ += turnStep_; }                        // turn the arm by code
+    void setTurnStep(float degrees) { turnStep_ = degrees; }            // angle per click (default 30)
+    void setInputEnabled(bool on) { inputEnabled_ = on; }               // false = ignore mouse clicks
+
 private:
     struct Vertex { glm::vec3 pos; glm::vec3 normal; glm::vec2 uv; };
 
@@ -36,16 +47,33 @@ private:
         float specular = 0.5f;
         float shininess = 32.0f;
         GLuint texture = 0;                  // 0 means no texture
+        bool swings = false;                 // true: part of the turning arm
+        glm::mat4 pivot = glm::mat4(1.0f);   // pivot frame of a turning part (local is relative to it)
     };
 
     std::vector<Part> parts_;
-        GLuint shaftTex_ = 0;                    // texture owned by this class
+    GLuint shaftTex_ = 0;                    // texture owned by this class
     glm::mat4 model_ = glm::mat4(1.0f);
     bool initialized_ = false;
 
+    // ---- turning + click state (mutable: draw() is const but animates by real time) ----
+    float turnStep_ = 30.0f;
+    bool inputEnabled_ = true;
+    mutable float yaw_ = 0.0f, targetYaw_ = 0.0f;   // current / wanted arm rotation (degrees)
+    mutable double lastTime_ = -1.0;
+    mutable bool mouseWasDown_ = false;
+    mutable double pressX_ = 0.0, pressY_ = 0.0, pressTime_ = 0.0;
+    mutable bool clickPending_ = false;
+    mutable double clickX_ = 0.0, clickY_ = 0.0, clickTime_ = 0.0;
+    mutable GLuint pickFbo_ = 0, pickTex_ = 0, pickDepth_ = 0;   // hidden buffer for the click test
+    mutable int pickW_ = 0, pickH_ = 0;
+    void updateInteraction(GLuint program) const;
+    bool hitTest(GLuint program, double cursorX, double cursorY) const;
+    void drawPartPick(const Part& p, GLuint program) const;      // flat white, used by the click test
+
     void addPart(const std::vector<Vertex>& v, const std::vector<unsigned>& idx,
                  const glm::mat4& local, const glm::vec3& color,
-                 float specular, float shininess, GLuint texture = 0);
+                 float specular, float shininess, GLuint texture = 0, bool swings = false);
 
     // ---- mesh generators (CPU only) ----
     static void makeBox(float w, float h, float d,

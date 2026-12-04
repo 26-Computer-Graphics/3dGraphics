@@ -1,4 +1,5 @@
 #include "CylinderDial.h"
+#include <GLFW/glfw3.h>
 
 #include <algorithm>
 #include <string>
@@ -93,6 +94,9 @@ inline glm::vec3 brassColor(float t) {
 CylinderDial::~CylinderDial() {
     for (Part& p : parts_) destroy(p);
     if (shaftTex_) glDeleteTextures(1, &shaftTex_);
+    if (pickFbo_) glDeleteFramebuffers(1, &pickFbo_);
+    if (pickTex_) glDeleteTextures(1, &pickTex_);
+    if (pickDepth_) glDeleteRenderbuffers(1, &pickDepth_);
 }
 
 void CylinderDial::destroy(Part& p) {
@@ -105,7 +109,7 @@ void CylinderDial::destroy(Part& p) {
 
 void CylinderDial::addPart(const std::vector<Vertex>& v, const std::vector<unsigned>& idx,
                        const glm::mat4& local, const glm::vec3& color,
-                       float specular, float shininess, GLuint texture) {
+                       float specular, float shininess, GLuint texture, bool swings) {
     Part p;
     upload(p, v, idx);
     p.local = local;
@@ -113,6 +117,7 @@ void CylinderDial::addPart(const std::vector<Vertex>& v, const std::vector<unsig
     p.specular = specular;
     p.shininess = shininess;
     p.texture = texture;
+    p.swings = swings;
     parts_.push_back(p);
 }
 
@@ -160,18 +165,22 @@ void CylinderDial::init() {
         addPart(v, idx, glm::translate(I, glm::vec3(0.0f, yTop, 0.0f)), BRASS, 1.0f, 96.0f);
     }
 
-    // 4) swivelling gnomon arm: a short rod leaving the cap sideways, tilted up, with a small triangular plate
+    // 4) swivelling gnomon arm: a short rod leaving the cap sideways, with a small upright plate and a hinge knob.
+    //    These parts turn around the vertical axis through the top of the cap (click = turn the arm).
     {
-        const glm::mat4 base = glm::translate(I, glm::vec3(0.0f, yTop + 0.030f, 0.0f))
-                             * glm::rotate(I, glm::radians(20.0f), glm::vec3(0, 1, 0));       // arm direction on the cap
+        const glm::mat4 pivot = glm::translate(I, glm::vec3(0.0f, yTop + 0.030f, 0.0f));
+        const glm::mat4 dir = glm::rotate(I, glm::radians(20.0f), glm::vec3(0, 1, 0));       // starting direction of the arm
         clear(); makeCylinder(0.0045f, 0.095f, 12, v, idx);
-        addPart(v, idx, base * glm::translate(I, glm::vec3(0.0475f + 0.030f, 0.0f, 0.0f))
-                             * glm::rotate(I, -PI * 0.5f, glm::vec3(0, 0, 1)), BRASS, 1.0f, 96.0f);
+        addPart(v, idx, dir * glm::translate(I, glm::vec3(0.0475f + 0.030f, 0.0f, 0.0f))
+                            * glm::rotate(I, -PI * 0.5f, glm::vec3(0, 0, 1)), BRASS, 1.0f, 96.0f, 0, true);
+        parts_.back().pivot = pivot;
         clear(); makeBox(0.060f, 0.034f, 0.0035f, v, idx);                                   // plate, upright
-        addPart(v, idx, base * glm::translate(I, glm::vec3(0.100f, 0.014f, 0.0f)), BRASS, 1.0f, 96.0f);
+        addPart(v, idx, dir * glm::translate(I, glm::vec3(0.100f, 0.014f, 0.0f)), BRASS, 1.0f, 96.0f, 0, true);
+        parts_.back().pivot = pivot;
         clear(); makeCylinder(0.007f, 0.016f, 14, v, idx);                                   // hinge knob
-        addPart(v, idx, base * glm::translate(I, glm::vec3(0.030f, 0.0f, 0.0f))
-                             * glm::rotate(I, PI * 0.5f, glm::vec3(1, 0, 0)), BRASS, 1.0f, 96.0f);
+        addPart(v, idx, dir * glm::translate(I, glm::vec3(0.030f, 0.0f, 0.0f))
+                            * glm::rotate(I, PI * 0.5f, glm::vec3(1, 0, 0)), BRASS, 1.0f, 96.0f, 0, true);
+        parts_.back().pivot = pivot;
     }
 
     initialized_ = true;
@@ -185,18 +194,27 @@ void CylinderDial::setTransform(const glm::vec3& pos, float scale, float yawDegr
 
 // ---------- drawing ----------
 void CylinderDial::draw(GLuint program) const {
+    updateInteraction(program);                    // turning animation + mouse click, so main needs no extra calls
     for (const Part& p : parts_) drawPart(p, program);
+}
+
+static void setPartUniforms(GLuint program, const glm::mat4& m, const glm::vec3& color,
+                            float specular, float shininess, bool useTex) {
+    glUniformMatrix4fv(glGetUniformLocation(program, U_MODEL), 1, GL_FALSE, glm::value_ptr(m));
+    glUniform3fv(glGetUniformLocation(program, U_COLOR), 1, glm::value_ptr(color));
+    glUniform1f(glGetUniformLocation(program, U_SPECULAR), specular);
+    glUniform1f(glGetUniformLocation(program, U_SHININESS), shininess);
+    glUniform1i(glGetUniformLocation(program, U_USE_TEX), useTex ? 1 : 0);
 }
 
 void CylinderDial::drawPart(const Part& p, GLuint program) const {
     if (!p.vao) return;                            // do nothing before init()
 
-    const glm::mat4 m = model_ * p.local;
-    glUniformMatrix4fv(glGetUniformLocation(program, U_MODEL), 1, GL_FALSE, glm::value_ptr(m));
-    glUniform3fv(glGetUniformLocation(program, U_COLOR), 1, glm::value_ptr(p.color));
-    glUniform1f(glGetUniformLocation(program, U_SPECULAR), p.specular);
-    glUniform1f(glGetUniformLocation(program, U_SHININESS), p.shininess);
-    glUniform1i(glGetUniformLocation(program, U_USE_TEX), p.texture != 0 ? 1 : 0);
+    // the arm turns around the vertical axis through the top of the cap: pivot * rotation * local
+    const glm::mat4 m = p.swings
+        ? model_ * p.pivot * glm::rotate(glm::mat4(1.0f), glm::radians(yaw_), glm::vec3(0, 1, 0)) * p.local
+        : model_ * p.local;
+    setPartUniforms(program, m, p.color, p.specular, p.shininess, p.texture != 0);
     if (p.texture) {
         glUniform1i(glGetUniformLocation(program, U_SAMPLER), 0);
         glActiveTexture(GL_TEXTURE0);
@@ -206,6 +224,151 @@ void CylinderDial::drawPart(const Part& p, GLuint program) const {
     glBindVertexArray(p.vao);
     glDrawElements(GL_TRIANGLES, p.indexCount, GL_UNSIGNED_INT, nullptr);
     glBindVertexArray(0);
+}
+
+// flat white version of drawPart (no texture, no highlight): used only by the click test
+void CylinderDial::drawPartPick(const Part& p, GLuint program) const {
+    if (!p.vao) return;
+    // the arm turns around the vertical axis through the top of the cap: pivot * rotation * local
+    const glm::mat4 m = p.swings
+        ? model_ * p.pivot * glm::rotate(glm::mat4(1.0f), glm::radians(yaw_), glm::vec3(0, 1, 0)) * p.local
+        : model_ * p.local;
+    setPartUniforms(program, m, glm::vec3(1.0f), 0.0f, 1.0f, false);
+    glBindVertexArray(p.vao);
+    glDrawElements(GL_TRIANGLES, p.indexCount, GL_UNSIGNED_INT, nullptr);
+    glBindVertexArray(0);
+}
+
+// ---------- interaction ----------
+// Click test without knowing the camera: draw the quadrant into a hidden buffer with the program that draw()
+// received (the camera is already set in it) and look at the pixels around the cursor.
+// Drawn twice (black and white background) so that a dark or a bright pixel is never mistaken for background.
+bool CylinderDial::hitTest(GLuint program, double cursorX, double cursorY) const {
+    GLFWwindow* win = glfwGetCurrentContext();
+    if (!win) return false;
+    int fbW = 0, fbH = 0, winW = 0, winH = 0;
+    glfwGetFramebufferSize(win, &fbW, &fbH);
+    glfwGetWindowSize(win, &winW, &winH);
+    if (fbW < 8 || fbH < 8 || winW <= 0 || winH <= 0) return false;
+
+    GLint vp[4];
+    glGetIntegerv(GL_VIEWPORT, vp);
+    if (vp[2] != fbW || vp[3] != fbH) return false;            // not the main scene pass (e.g. a shadow map pass)
+
+    int px = (int)(cursorX * fbW / winW), py = fbH - 1 - (int)(cursorY * fbH / winH);
+    px = std::max(3, std::min(fbW - 4, px));
+    py = std::max(3, std::min(fbH - 4, py));
+
+    // hidden buffer (re-created when the window size changes)
+    if (!pickFbo_ || pickW_ != fbW || pickH_ != fbH) {
+        if (pickFbo_) glDeleteFramebuffers(1, &pickFbo_);
+        if (pickTex_) glDeleteTextures(1, &pickTex_);
+        if (pickDepth_) glDeleteRenderbuffers(1, &pickDepth_);
+        glGenFramebuffers(1, &pickFbo_);
+        glGenTextures(1, &pickTex_);
+        glGenRenderbuffers(1, &pickDepth_);
+        glBindTexture(GL_TEXTURE_2D, pickTex_);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, fbW, fbH, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glBindRenderbuffer(GL_RENDERBUFFER, pickDepth_);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, fbW, fbH);
+        glBindRenderbuffer(GL_RENDERBUFFER, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, pickFbo_);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pickTex_, 0);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, pickDepth_);
+        pickW_ = fbW; pickH_ = fbH;
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
+
+    // remember the state that is changed here
+    GLint oldDraw = 0, oldRead = 0, oldPack = 4;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &oldDraw);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &oldRead);
+    glGetIntegerv(GL_PACK_ALIGNMENT, &oldPack);
+    GLfloat oldClear[4];
+    glGetFloatv(GL_COLOR_CLEAR_VALUE, oldClear);
+    GLboolean oldCM[4], oldDM = GL_TRUE;
+    glGetBooleanv(GL_COLOR_WRITEMASK, oldCM);
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &oldDM);
+    const GLboolean oldDepthTest = glIsEnabled(GL_DEPTH_TEST), oldScissor = glIsEnabled(GL_SCISSOR_TEST),
+                    oldBlend = glIsEnabled(GL_BLEND);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, pickFbo_);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_BLEND);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+
+    bool hit = false;
+    unsigned char buf[7 * 7 * 3];
+    for (int pass = 0; pass < 2 && !hit; ++pass) {
+        const float bg = pass == 0 ? 0.0f : 1.0f;
+        glClearColor(bg, bg, bg, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        for (const Part& p : parts_) drawPartPick(p, program);
+        glReadPixels(px - 3, py - 3, 7, 7, GL_RGB, GL_UNSIGNED_BYTE, buf);
+        const int bgByte = pass == 0 ? 0 : 255;
+        for (int i = 0; i < 7 * 7 * 3; ++i)
+            if (std::abs((int)buf[i] - bgByte) > 2) { hit = true; break; }
+    }
+
+    // put everything back
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)oldDraw);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)oldRead);
+    glPixelStorei(GL_PACK_ALIGNMENT, oldPack);
+    glClearColor(oldClear[0], oldClear[1], oldClear[2], oldClear[3]);
+    glColorMask(oldCM[0], oldCM[1], oldCM[2], oldCM[3]);
+    glDepthMask(oldDM);
+    if (oldDepthTest) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
+    if (oldScissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
+    if (oldBlend) glEnable(GL_BLEND); else glDisable(GL_BLEND);
+    return hit;
+}
+
+// Called at the start of every draw(). Safe to call several times per frame (e.g. a shadow pass and a normal pass):
+// the animation uses real time, and a click is handled by the first call that is a normal scene pass.
+void CylinderDial::updateInteraction(GLuint program) const {
+    const double now = glfwGetTime();
+    float dt = lastTime_ < 0.0 ? 0.0f : (float)(now - lastTime_);
+    lastTime_ = now;
+    if (dt > 0.1f) dt = 0.1f;                                  // no big jump after a pause
+
+    // --- detect a click (press + release without moving) ---
+    GLFWwindow* win = inputEnabled_ ? glfwGetCurrentContext() : nullptr;
+    if (win) {
+        const bool captured = glfwGetInputMode(win, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;   // FPS-style camera
+        const bool down = glfwGetMouseButton(win, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+        double cx = 0.0, cy = 0.0;
+        glfwGetCursorPos(win, &cx, &cy);
+        if (down && !mouseWasDown_) { pressX_ = cx; pressY_ = cy; pressTime_ = now; }
+        if (!down && mouseWasDown_) {
+            const double moved = std::sqrt((cx - pressX_) * (cx - pressX_) + (cy - pressY_) * (cy - pressY_));
+            if ((captured || moved < 6.0) && now - pressTime_ < 0.6) {
+                int w = 0, h = 0;
+                glfwGetWindowSize(win, &w, &h);
+                clickX_ = captured ? w * 0.5 : cx;             // with a hidden cursor the crosshair (center) is used
+                clickY_ = captured ? h * 0.5 : cy;
+                clickTime_ = now;
+                clickPending_ = true;
+            }
+        }
+        mouseWasDown_ = down;
+    }
+
+    // --- resolve the click: a pass that is not the main scene pass just keeps it pending for a moment ---
+    if (clickPending_) {
+        if (now - clickTime_ > 0.30) clickPending_ = false;
+        else if (hitTest(program, clickX_, clickY_)) { targetYaw_ += turnStep_; clickPending_ = false; }
+    }
+
+    // --- smooth turn of the arm toward the target angle ---
+    yaw_ += (targetYaw_ - yaw_) * (1.0f - std::exp(-7.0f * dt));
+    if (std::fabs(targetYaw_ - yaw_) < 0.02f) yaw_ = targetYaw_;
+    if (targetYaw_ > 720.0f) { targetYaw_ -= 360.0f; yaw_ -= 360.0f; }   // keep the numbers small
 }
 
 // ---------- GPU upload ----------
