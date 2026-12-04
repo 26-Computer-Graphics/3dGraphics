@@ -11,6 +11,12 @@
 // Call init() once, after glfwMakeContextCurrent + gladLoad.
 // Origin of the model = point on the table below the middle of the block (y = 0 is the table top).
 // Total height is about 0.3 (set scale in setTransform to resize).
+//
+// INTERACTION (built in; the main program only needs init / setTransform / draw):
+//   click the sundial with the left mouse button and the block turns smoothly by 90 degrees (to the next face) around the
+//   vertical axis, so the next dial plate faces you. A click means: press and release without moving the mouse
+//   (camera drags do not count). The click test draws the sundial once into a hidden buffer with the program
+//   that draw() receives, so it needs no knowledge of the team's camera or shader names.
 // ============================================================
 #include <cstddef>
 #include <vector>
@@ -29,8 +35,10 @@ public:
                       float yawDegrees = 0.0f);                         // position, scale, rotation around Y
     void draw(GLuint program) const;                                    // program: shader program id in use
 
-    float tiltZ = 14.0f;
-    float tiltX = -8.0f;
+    // ---- optional settings (all can be ignored) ----
+    void turnNext() { targetYaw_ += turnStep_; }                        // turn to the next dial by code
+    void setTurnStep(float degrees) { turnStep_ = degrees; }            // angle per click (default -90)
+    void setInputEnabled(bool on) { inputEnabled_ = on; }               // false = ignore mouse clicks
 
 private:
     struct Vertex { glm::vec3 pos; glm::vec3 normal; glm::vec2 uv; };
@@ -50,6 +58,21 @@ private:
     GLuint dialTex_[4] = { 0, 0, 0, 0 };     // four different dial layouts
     glm::mat4 model_ = glm::mat4(1.0f);
     bool initialized_ = false;
+
+    // ---- turning + click state (mutable: draw() is const but animates by real time) ----
+    float turnStep_ = -90.0f;                 // negative: the next dial plate comes to the front
+    bool inputEnabled_ = true;
+    mutable float yaw_ = 0.0f, targetYaw_ = 0.0f;   // current / wanted rotation (degrees)
+    mutable double lastTime_ = -1.0;
+    mutable bool mouseWasDown_ = false;
+    mutable double pressX_ = 0.0, pressY_ = 0.0, pressTime_ = 0.0;
+    mutable bool clickPending_ = false;
+    mutable double clickX_ = 0.0, clickY_ = 0.0, clickTime_ = 0.0;
+    mutable GLuint pickFbo_ = 0, pickTex_ = 0, pickDepth_ = 0;   // hidden buffer for the click test
+    mutable int pickW_ = 0, pickH_ = 0;
+    void updateInteraction(GLuint program) const;
+    bool hitTest(GLuint program, double cursorX, double cursorY) const;
+    void drawPartPick(const Part& p, GLuint program) const;      // flat white, used by the click test
 
     void addPart(const std::vector<Vertex>& v, const std::vector<unsigned>& idx,
                  const glm::mat4& local, const glm::vec3& color,
