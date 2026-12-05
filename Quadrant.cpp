@@ -89,9 +89,6 @@ Quadrant::~Quadrant() {
     for (Part& p : parts_) destroy(p);
     if (woodTex_) glDeleteTextures(1, &woodTex_);
     if (scaleTex_) glDeleteTextures(1, &scaleTex_);
-    if (pickFbo_) glDeleteFramebuffers(1, &pickFbo_);
-    if (pickTex_) glDeleteTextures(1, &pickTex_);
-    if (pickDepth_) glDeleteRenderbuffers(1, &pickDepth_);
 }
 
 void Quadrant::destroy(Part& p) {
@@ -223,7 +220,7 @@ void Quadrant::setTransform(const glm::vec3& pos, float scale, float yawDegrees)
 
 // ---------- drawing ----------
 void Quadrant::draw(GLuint program) const {
-    updateInteraction(program);                    // pendulum + mouse click, so main needs no extra calls
+    updateInteraction();
     for (const Part& p : parts_) drawPart(p, program);
 }
 
@@ -255,144 +252,12 @@ void Quadrant::drawPart(const Part& p, GLuint program) const {
     glBindVertexArray(0);
 }
 
-// flat white version of drawPart (no texture, no highlight): used only by the click test
-void Quadrant::drawPartPick(const Part& p, GLuint program) const {
-    if (!p.vao) return;
-    // a swinging part turns around its pivot: pivot * rotation * local
-    const glm::mat4 m = p.swings
-        ? model_ * p.pivot * glm::rotate(glm::mat4(1.0f), glm::radians(angle_), glm::vec3(0, 0, 1)) * p.local
-        : model_ * p.local;
-    setPartUniforms(program, m, glm::vec3(1.0f), 0.0f, 1.0f, false);
-    glBindVertexArray(p.vao);
-    glDrawElements(GL_TRIANGLES, p.indexCount, GL_UNSIGNED_INT, nullptr);
-    glBindVertexArray(0);
-}
-
 // ---------- interaction ----------
-// Click test without knowing the camera: draw the quadrant into a hidden buffer with the program that draw()
-// received (the camera is already set in it) and look at the pixels around the cursor.
-// Drawn twice (black and white background) so that a dark or a bright pixel is never mistaken for background.
-bool Quadrant::hitTest(GLuint program, double cursorX, double cursorY) const {
-    GLFWwindow* win = glfwGetCurrentContext();
-    if (!win) return false;
-    int fbW = 0, fbH = 0, winW = 0, winH = 0;
-    glfwGetFramebufferSize(win, &fbW, &fbH);
-    glfwGetWindowSize(win, &winW, &winH);
-    if (fbW < 8 || fbH < 8 || winW <= 0 || winH <= 0) return false;
-
-    GLint vp[4];
-    glGetIntegerv(GL_VIEWPORT, vp);
-    if (vp[2] != fbW || vp[3] != fbH) return false;            // not the main scene pass (e.g. a shadow map pass)
-
-    int px = (int)(cursorX * fbW / winW), py = fbH - 1 - (int)(cursorY * fbH / winH);
-    px = std::max(3, std::min(fbW - 4, px));
-    py = std::max(3, std::min(fbH - 4, py));
-
-    // hidden buffer (re-created when the window size changes)
-    if (!pickFbo_ || pickW_ != fbW || pickH_ != fbH) {
-        if (pickFbo_) glDeleteFramebuffers(1, &pickFbo_);
-        if (pickTex_) glDeleteTextures(1, &pickTex_);
-        if (pickDepth_) glDeleteRenderbuffers(1, &pickDepth_);
-        glGenFramebuffers(1, &pickFbo_);
-        glGenTextures(1, &pickTex_);
-        glGenRenderbuffers(1, &pickDepth_);
-        glBindTexture(GL_TEXTURE_2D, pickTex_);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, fbW, fbH, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glBindTexture(GL_TEXTURE_2D, 0);
-        glBindRenderbuffer(GL_RENDERBUFFER, pickDepth_);
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, fbW, fbH);
-        glBindRenderbuffer(GL_RENDERBUFFER, 0);
-        glBindFramebuffer(GL_FRAMEBUFFER, pickFbo_);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pickTex_, 0);
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, pickDepth_);
-        pickW_ = fbW; pickH_ = fbH;
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    }
-
-    // remember the state that is changed here
-    GLint oldDraw = 0, oldRead = 0, oldPack = 4;
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &oldDraw);
-    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &oldRead);
-    glGetIntegerv(GL_PACK_ALIGNMENT, &oldPack);
-    GLfloat oldClear[4];
-    glGetFloatv(GL_COLOR_CLEAR_VALUE, oldClear);
-    GLboolean oldCM[4], oldDM = GL_TRUE;
-    glGetBooleanv(GL_COLOR_WRITEMASK, oldCM);
-    glGetBooleanv(GL_DEPTH_WRITEMASK, &oldDM);
-    const GLboolean oldDepthTest = glIsEnabled(GL_DEPTH_TEST), oldScissor = glIsEnabled(GL_SCISSOR_TEST),
-                    oldBlend = glIsEnabled(GL_BLEND);
-
-    glBindFramebuffer(GL_FRAMEBUFFER, pickFbo_);
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    glDepthMask(GL_TRUE);
-    glEnable(GL_DEPTH_TEST);
-    glDisable(GL_SCISSOR_TEST);
-    glDisable(GL_BLEND);
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-
-    bool hit = false;
-    unsigned char buf[7 * 7 * 3];
-    for (int pass = 0; pass < 2 && !hit; ++pass) {
-        const float bg = pass == 0 ? 0.0f : 1.0f;
-        glClearColor(bg, bg, bg, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        for (const Part& p : parts_) drawPartPick(p, program);
-        glReadPixels(px - 3, py - 3, 7, 7, GL_RGB, GL_UNSIGNED_BYTE, buf);
-        const int bgByte = pass == 0 ? 0 : 255;
-        for (int i = 0; i < 7 * 7 * 3; ++i)
-            if (std::abs((int)buf[i] - bgByte) > 2) { hit = true; break; }
-    }
-
-    // put everything back
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)oldDraw);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)oldRead);
-    glPixelStorei(GL_PACK_ALIGNMENT, oldPack);
-    glClearColor(oldClear[0], oldClear[1], oldClear[2], oldClear[3]);
-    glColorMask(oldCM[0], oldCM[1], oldCM[2], oldCM[3]);
-    glDepthMask(oldDM);
-    if (oldDepthTest) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
-    if (oldScissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
-    if (oldBlend) glEnable(GL_BLEND); else glDisable(GL_BLEND);
-    return hit;
-}
-
-// Called at the start of every draw(). Safe to call several times per frame (e.g. a shadow pass and a normal pass):
-// the animation uses real time, and a click is handled by the first call that is a normal scene pass.
-void Quadrant::updateInteraction(GLuint program) const {
+void Quadrant::updateInteraction() const {
     const double now = glfwGetTime();
     float dt = lastTime_ < 0.0 ? 0.0f : (float)(now - lastTime_);
     lastTime_ = now;
     if (dt > 0.1f) dt = 0.1f;                                  // no big jump after a pause
-
-    // --- detect a click (press + release without moving) ---
-    GLFWwindow* win = inputEnabled_ ? glfwGetCurrentContext() : nullptr;
-    if (win) {
-        const bool captured = glfwGetInputMode(win, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;   // FPS-style camera
-        const bool down = glfwGetMouseButton(win, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
-        double cx = 0.0, cy = 0.0;
-        glfwGetCursorPos(win, &cx, &cy);
-        if (down && !mouseWasDown_) { pressX_ = cx; pressY_ = cy; pressTime_ = now; }
-        if (!down && mouseWasDown_) {
-            const double moved = std::sqrt((cx - pressX_) * (cx - pressX_) + (cy - pressY_) * (cy - pressY_));
-            if ((captured || moved < 6.0) && now - pressTime_ < 0.6) {
-                int w = 0, h = 0;
-                glfwGetWindowSize(win, &w, &h);
-                clickX_ = captured ? w * 0.5 : cx;             // with a hidden cursor the crosshair (center) is used
-                clickY_ = captured ? h * 0.5 : cy;
-                clickTime_ = now;
-                clickPending_ = true;
-            }
-        }
-        mouseWasDown_ = down;
-    }
-
-    // --- resolve the click: a pass that is not the main scene pass just keeps it pending for a moment ---
-    if (clickPending_) {
-        if (now - clickTime_ > 0.30) clickPending_ = false;
-        else if (hitTest(program, clickX_, clickY_)) { swinging_ = !swinging_; clickPending_ = false; }
-    }
 
     // --- pendulum motion: constant swing, eases to rest when stopped ---
     const float PI2 = 2.0f * glm::pi<float>();

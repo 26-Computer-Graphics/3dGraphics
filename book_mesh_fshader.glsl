@@ -1,9 +1,13 @@
 #version 330
 
 in vec3 fragPos;
+in vec2 pageUV;
 out vec4 fColor;
 
 uniform vec3 segColor;
+uniform int pagePrint;
+uniform sampler2D pageTexture;
+uniform float pageSide;
 uniform float specular;
 uniform float shininess;
 uniform vec3 lightPos;
@@ -55,7 +59,12 @@ void main()
 	float Kd = max(dot(N, L), 0.0);
 	float Ks = Kd > 0.0 ? pow(max(dot(N, H), 0.0), max(shininess, 1.0)) : 0.0;
 
+	vec3 base = segColor;
+	if (pagePrint == 1) {
+		vec4 artwork = texture(pageTexture, vec2(0.5 + 0.5 * pageSide * pageUV.x, pageUV.y));
+		base *= mix(vec3(1.0), artwork.rgb, artwork.a);
+	}
 	float lit = (1.0 - shadowFactor(fragPos)) * spotFactor(L);
-	vec3 color = ambientStrength * segColor + lit * (diffuseStrength * Kd * segColor + specular * Ks * vec3(1.0));
+	vec3 color = ambientStrength * base + lit * (diffuseStrength * Kd * base + specular * Ks * vec3(1.0));
 	fColor = vec4(color, 1.0);
 }

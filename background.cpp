@@ -26,7 +26,8 @@ constexpr float floorBack = -2.45f;
 constexpr float floorFront = floorCenterZ + floorDepth * 0.5f;
 constexpr float patternCenterZ = 0.9f;
 constexpr float patternHalfSize = 3.0f;
-constexpr GLsizei floorIndexCount = 6;
+constexpr int floorRows = 64;
+constexpr GLsizei floorIndexCount = 6 * floorRows;
 GLuint vao = 0, vbo = 0, ebo = 0, floorTexture = 0, curtainTexture = 0;
 float floorTextureMean = 0.5f;
 GLsizei indexCount = 0;
@@ -639,7 +640,7 @@ MeshBuilder createScene(const CurtainProfile &curtain = curtainProfile()) {
     MeshBuilder mesh;
     mesh.vertices.reserve(16 + (curtainMeshColumns + 1) * (curtainMeshRows + 1));
     mesh.indices.reserve(24 + 6 * curtainMeshColumns * curtainMeshRows);
-    mesh.grid(1, 1, 2.0f, [](float u, float v) {
+    mesh.grid(1, floorRows, 2.0f, [](float u, float v) {
         return glm::vec3((u - 0.5f) * floorWidth, floorHeight,
                          floorBack + v * (floorFront - floorBack));
     }, true, glm::vec2(1.0f, (floorFront - floorBack) / floorDepth));
@@ -649,10 +650,12 @@ MeshBuilder createScene(const CurtainProfile &curtain = curtainProfile()) {
     const float front = floorFront;
     mesh.quad({left,floorHeight,back}, {right,floorHeight,back},
               {right,wallTop,back}, {left,wallTop,back}, 0.0f);
-    mesh.quad({left,floorHeight,front}, {left,floorHeight,back},
-              {left,wallTop,back}, {left,wallTop,front}, 0.0f);
-    mesh.quad({right,floorHeight,back}, {right,floorHeight,front},
-              {right,wallTop,front}, {right,wallTop,back}, 0.0f);
+    const auto sideWall = [&](const glm::vec3 &a, const glm::vec3 &b, const glm::vec3 &d) {
+        mesh.grid(floorRows, 1, 0.0f, [=](float u, float v) { return a + (b - a) * u + (d - a) * v; },
+                  false, glm::vec2(glm::length(b - a), glm::length(d - a)));
+    };
+    sideWall({left,floorHeight,front}, {left,floorHeight,back}, {left,wallTop,front});
+    sideWall({right,floorHeight,back}, {right,floorHeight,front}, {right,wallTop,back});
     const size_t firstCurtainVertex = mesh.vertices.size();
     mesh.grid(curtainMeshColumns, curtainMeshRows, 1.0f,
               [&](float u, float v) { return curtain.point(u, v); },

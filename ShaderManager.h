@@ -18,8 +18,12 @@ public:
     ShaderProgram polyhedralSundial;
     ShaderProgram cylinderDial;
     ShaderProgram book;
+    ShaderProgram terrestrialGlobe;
     ShaderProgram pipeBundle;
     ShaderProgram background;
+    ShaderProgram gallery;
+    ShaderProgram pick;
+    ShaderProgram pickSkull;
 
     void init();
     void setCamera(const glm::mat4 &view, const glm::mat4 &projection);
@@ -27,6 +31,8 @@ public:
     void setShadow(int unit, float farPlane);
     void setSpot(const glm::vec3 &dir, float innerCos, float outerCos);
     void setLightStrength(float ambient, float diffuse);
+    void setPicture(float flatten, const glm::vec3 &eye, const glm::vec4 &plane, float depth);
+    void setClip(const glm::vec4 &plane);
     void release();
 
 private:

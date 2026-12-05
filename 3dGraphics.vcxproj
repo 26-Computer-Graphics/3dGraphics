@@ -50,7 +50,7 @@
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)imgui;$(ProjectDir)imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
@@ -72,7 +72,7 @@
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)imgui;$(ProjectDir)imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
@@ -99,11 +99,20 @@
     <ClCompile Include="ShadowMap.cpp" />
     <ClCompile Include="Carpet.cpp" />
     <ClCompile Include="AnamorphSkull.cpp" />
+    <ClCompile Include="Gallery.cpp" />
+    <ClCompile Include="StandCamera.cpp" />
+    <ClCompile Include="imgui\imgui.cpp" />
+    <ClCompile Include="imgui\imgui_draw.cpp" />
+    <ClCompile Include="imgui\imgui_tables.cpp" />
+    <ClCompile Include="imgui\imgui_widgets.cpp" />
+    <ClCompile Include="imgui\backends\imgui_impl_glfw.cpp" />
+    <ClCompile Include="imgui\backends\imgui_impl_opengl3.cpp" />
     <ClCompile Include="Skull.cpp" />
     <ClCompile Include="Quadrant.cpp" />
     <ClCompile Include="PolyhedralSundial.cpp" />
     <ClCompile Include="CylinderDial.cpp" />
     <ClCompile Include="book.cpp" />
+    <ClCompile Include="globe.cpp" />
     <ClCompile Include="pipe_bundle.cpp" />
     <ClCompile Include="background.cpp" />
     <ClCompile Include="Floor.cpp" />
@@ -121,11 +130,23 @@
     <ClInclude Include="ShadowMap.h" />
     <ClInclude Include="Carpet.h" />
     <ClInclude Include="AnamorphSkull.h" />
+    <ClInclude Include="Gallery.h" />
+    <ClInclude Include="StandCamera.h" />
+    <ClInclude Include="imgui\imgui.h" />
+    <ClInclude Include="imgui\imconfig.h" />
+    <ClInclude Include="imgui\imgui_internal.h" />
+    <ClInclude Include="imgui\imstb_rectpack.h" />
+    <ClInclude Include="imgui\imstb_textedit.h" />
+    <ClInclude Include="imgui\imstb_truetype.h" />
+    <ClInclude Include="imgui\backends\imgui_impl_glfw.h" />
+    <ClInclude Include="imgui\backends\imgui_impl_opengl3.h" />
+    <ClInclude Include="imgui\backends\imgui_impl_opengl3_loader.h" />
     <ClInclude Include="Skull.h" />
     <ClInclude Include="Quadrant.h" />
     <ClInclude Include="PolyhedralSundial.h" />
     <ClInclude Include="CylinderDial.h" />
     <ClInclude Include="book.h" />
+    <ClInclude Include="globe.h" />
     <ClInclude Include="book_pose_data.h" />
     <ClInclude Include="pipe_bundle.h" />
     <ClInclude Include="background.h" />
@@ -153,10 +174,16 @@
     <None Include="celestialglobe_mesh_fshader.glsl" />
     <None Include="book_mesh_vshader.glsl" />
     <None Include="book_mesh_fshader.glsl" />
+    <None Include="globe_mesh_vshader.glsl" />
+    <None Include="globe_mesh_fshader.glsl" />
     <None Include="pipebundle_mesh_vshader.glsl" />
     <None Include="pipebundle_mesh_fshader.glsl" />
     <None Include="background_mesh_vshader.glsl" />
     <None Include="background_mesh_fshader.glsl" />
+    <None Include="gallery_mesh_vshader.glsl" />
+    <None Include="gallery_mesh_fshader.glsl" />
+    <None Include="pick_vshader.glsl" />
+    <None Include="pick_fshader.glsl" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

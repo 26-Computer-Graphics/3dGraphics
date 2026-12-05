@@ -27,13 +27,7 @@ public:
     void draw(GLuint program) const;                            // program: shader program id in use
     void setSphereTexture(GLuint tex);                          // replace the star map (optional)
 
-    // ---- interaction (built in: the main program only needs init / setTransform / draw) ----
-    // draw() reads the keyboard itself and advances the spin by real time, so nothing else must be called.
-    //   default keys:  G = auto spin on/off,  ',' and '.' = turn the globe by hand (rarely used by other code)
     // Optional settings (all can be ignored):
-    void setInputEnabled(bool on) { inputEnabled_ = on; }                    // false = ignore the keyboard
-    void setSpinKeys(int toggleKey, int leftKey, int rightKey) {             // GLFW_KEY_* codes
-        keyToggle_ = toggleKey; keyLeft_ = leftKey; keyRight_ = rightKey; }
     void setAutoSpin(bool on) { autoSpin_ = on; }                            // slow automatic spin
     bool autoSpin() const { return autoSpin_; }
     void setSpinSpeed(float degPerSec) { spinSpeed_ = degPerSec; }           // auto spin speed
@@ -60,11 +54,8 @@ private:
     // spin state (mutable: draw() is const but advances the animation by real time)
     mutable float spinDeg_ = 0.0f;           // current rotation of the sphere (degrees)
     mutable double lastTime_ = -1.0;         // time of the previous draw() (seconds)
-    mutable bool toggleWasDown_ = false;     // for detecting a single key press
     mutable bool autoSpin_ = true;           // auto spin starts ON so the interaction is visible at once
     float spinSpeed_ = 12.0f;                // automatic spin speed (degrees per second)
-    bool inputEnabled_ = true;
-    int keyToggle_ = 71, keyLeft_ = 44, keyRight_ = 46;     // GLFW_KEY_G, GLFW_KEY_COMMA, GLFW_KEY_PERIOD
     void updateInteraction() const;          // called at the start of draw()
     bool initialized_ = false;
 

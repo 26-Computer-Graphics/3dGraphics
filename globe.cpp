@@ -1,4 +1,5 @@
 #include "globe.h"
+#include "ShaderProgram.h"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <Windows.h>
@@ -19,10 +20,7 @@
 #pragma comment(lib, "ole32.lib")
 
 namespace {
-GLuint program = 0, vao = 0, vbo = 0, ebo = 0, mapTexture = 0;
-GLint mvpLocation = -1, modelLocation = -1, colorLocation = -1, handleColorLocation = -1;
-GLint mapTextureLocation = -1;
-GLint cameraPositionLocation = -1;
+GLuint vao = 0, vbo = 0, ebo = 0, mapTexture = 0;
 GLsizei indexCount = 0;
 constexpr float pi = 3.14159265359f;
 
@@ -40,6 +38,10 @@ bool loadMapTexture() {
     if (separator == std::wstring::npos) return false;
     path.resize(separator + 1);
     path += L"assets\\BottomGlobe-antique.png";
+    for (const std::wstring candidate : {L"assets\\BottomGlobe-antique.png", L"BottomGlobe-antique.png"}) {
+        if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) break;
+        path = candidate;
+    }
 
     ComSession com;
     if (FAILED(com.result) && com.result != RPC_E_CHANGED_MODE) return false;
@@ -263,22 +265,6 @@ const Mesh &globeMesh() {
     return mesh;
 }
 
-GLuint compileShader(GLenum type, const char *source) {
-    const GLuint shader = glCreateShader(type);
-    if (!shader) return 0;
-    glShaderSource(shader, 1, &source, nullptr);
-    glCompileShader(shader);
-    GLint ok = GL_FALSE;
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
-    if (!ok) {
-        char log[2048] = {};
-        glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
-        std::cerr << "Globe shader error: " << log << '\n';
-        glDeleteShader(shader);
-        return 0;
-    }
-    return shader;
-}
 }
 
 Globe::Globe(const glm::vec3 &pos, float sphereRadius) : position(pos), radius(sphereRadius) {}
@@ -361,105 +347,7 @@ bool Globe::hit(const glm::vec3 &rayStart, const glm::vec3 &rayEnd, float *dista
 }
 
 bool Globe::initialize() {
-    if (program) return true;
-    const char *vertexSource = R"(
-        #version 330 core
-        layout(location=0) in vec3 aPosition;
-        layout(location=1) in vec3 aNormal;
-        layout(location=2) in float aHandle;
-        layout(location=3) in vec2 aUV;
-        uniform mat4 uMVP;
-        uniform mat4 uModel;
-        out vec3 vPosition;
-        out vec3 vNormal;
-        out vec2 vUV;
-        flat out float vHandle;
-        void main() {
-            vPosition = vec3(uModel * vec4(aPosition, 1.0));
-            vNormal = mat3(uModel) * aNormal;
-            vUV = aUV;
-            vHandle = aHandle;
-            gl_Position = uMVP * vec4(aPosition, 1.0);
-        }
-    )";
-    const char *fragmentSource = R"(
-        #version 330 core
-        in vec3 vPosition;
-        in vec3 vNormal;
-        in vec2 vUV;
-        flat in float vHandle;
-        uniform vec3 uColor;
-        uniform vec3 uHandleColor;
-        uniform sampler2D uMapTexture;
-        uniform vec3 uCameraPosition;
-        out vec4 FragColor;
-        float lineCoverage(float distance, float halfWidth, float pixelWidth) {
-            float width = max(pixelWidth, 0.00001);
-            return clamp((distance + halfWidth) / width + 0.5, 0.0, 1.0)
-                 - clamp((distance - halfWidth) / width + 0.5, 0.0, 1.0);
-        }
-        void main() {
-            vec3 normal = normalize(vNormal);
-            vec3 lightDirection = normalize(vec3(-0.45, 0.8, 0.7));
-            float diffuse = max(dot(normal, lightDirection), 0.0);
-            vec3 color = uHandleColor;
-            if (vHandle < 0.5) {
-                vec2 grid = vUV * vec2(12.0, 6.0);
-                vec2 distance = abs(fract(grid + 0.5) - 0.5);
-                vec2 pixelWidth = fwidth(grid);
-                float meridian = lineCoverage(distance.x, 0.006, pixelWidth.x);
-                float parallel = lineCoverage(distance.y, 0.006, pixelWidth.y);
-                float equator = lineCoverage(abs(grid.y - 3.0), 0.012, pixelWidth.y);
-                float ink = max(0.60 * max(meridian, parallel), 0.75 * equator);
-                color = mix(texture(uMapTexture, vUV).rgb, vec3(0.30, 0.20, 0.15), ink) * uColor;
-            }
-            vec3 shadedColor = color * (0.38 + 0.62 * diffuse);
-            if (vHandle < 0.5) {
-                vec3 toCamera = uCameraPosition - vPosition;
-                vec3 viewDirection = toCamera / max(length(toCamera), 0.0001);
-                vec3 halfVector = lightDirection + viewDirection;
-                halfVector /= max(length(halfVector), 0.0001);
-                float nDotH = clamp(dot(normal, halfVector), 0.0, 1.0);
-                float reflection = 0.10 * pow(nDotH, 24.0);
-                float facing = step(0.0001, dot(normal, viewDirection));
-                shadedColor += vec3(1.0, 0.98, 0.94) * reflection * diffuse * facing;
-            }
-            FragColor = vec4(shadedColor, 1.0);
-        }
-    )";
-    const GLuint vertex = compileShader(GL_VERTEX_SHADER, vertexSource);
-    const GLuint fragment = compileShader(GL_FRAGMENT_SHADER, fragmentSource);
-    if (!vertex || !fragment) {
-        if (vertex) glDeleteShader(vertex);
-        if (fragment) glDeleteShader(fragment);
-        return false;
-    }
-    program = glCreateProgram();
-    if (!program) {
-        glDeleteShader(vertex);
-        glDeleteShader(fragment);
-        return false;
-    }
-    glAttachShader(program, vertex);
-    glAttachShader(program, fragment);
-    glLinkProgram(program);
-    glDeleteShader(vertex);
-    glDeleteShader(fragment);
-    GLint ok = GL_FALSE;
-    glGetProgramiv(program, GL_LINK_STATUS, &ok);
-    if (!ok) {
-        char log[2048] = {};
-        glGetProgramInfoLog(program, sizeof(log), nullptr, log);
-        std::cerr << "Globe link error: " << log << '\n';
-        shutdown();
-        return false;
-    }
-    mvpLocation = glGetUniformLocation(program, "uMVP");
-    modelLocation = glGetUniformLocation(program, "uModel");
-    colorLocation = glGetUniformLocation(program, "uColor");
-    handleColorLocation = glGetUniformLocation(program, "uHandleColor");
-    mapTextureLocation = glGetUniformLocation(program, "uMapTexture");
-    cameraPositionLocation = glGetUniformLocation(program, "uCameraPosition");
+    if (vao) return true;
     if (!loadMapTexture()) {
         shutdown();
         return false;
@@ -496,12 +384,8 @@ void Globe::shutdown() {
     if (ebo) glDeleteBuffers(1, &ebo);
     if (vbo) glDeleteBuffers(1, &vbo);
     if (vao) glDeleteVertexArrays(1, &vao);
-    if (program) glDeleteProgram(program);
-    program = vao = vbo = ebo = mapTexture = 0;
+    vao = vbo = ebo = mapTexture = 0;
     indexCount = 0;
-    mvpLocation = modelLocation = colorLocation = handleColorLocation = -1;
-    mapTextureLocation = -1;
-    cameraPositionLocation = -1;
 }
 
 glm::mat4 Globe::modelMatrix() const {
@@ -513,28 +397,23 @@ glm::mat4 Globe::modelMatrix() const {
     return glm::scale(model, glm::vec3(glm::max(radius, 0.01f)));
 }
 
-void Globe::draw(const glm::mat4 &viewProjection, const glm::vec3 &cameraPosition) const {
-    if (!program) return;
-    const glm::mat4 model = modelMatrix();
-    const glm::mat4 mvp = viewProjection * model;
-    GLint previousProgram = 0, previousVao = 0, previousActiveTexture = 0, previousTexture = 0;
-    glGetIntegerv(GL_CURRENT_PROGRAM, &previousProgram);
+void Globe::draw(ShaderProgram *shader) const {
+    if (!vao) return;
+    GLint previousVao = 0, previousActiveTexture = 0, previousTexture = 0;
     glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &previousVao);
     glGetIntegerv(GL_ACTIVE_TEXTURE, &previousActiveTexture);
     glActiveTexture(GL_TEXTURE0);
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
     glBindTexture(GL_TEXTURE_2D, mapTexture);
-    glUseProgram(program);
-    glUniform1i(mapTextureLocation, 0);
-    glUniform3fv(cameraPositionLocation, 1, glm::value_ptr(cameraPosition));
+    glUseProgram(shader->program);
+    shader->setMaterial(0.35f, 24.0f, false);
+    shader->setModelMat(modelMatrix());
+    shader->setSegColor(color);
+    glUniform3fv(glGetUniformLocation(shader->program, "handleColor"), 1, glm::value_ptr(handleColor));
+    glUniform1i(glGetUniformLocation(shader->program, "mapTexture"), 0);
     glBindVertexArray(vao);
-    glUniformMatrix4fv(mvpLocation, 1, GL_FALSE, glm::value_ptr(mvp));
-    glUniformMatrix4fv(modelLocation, 1, GL_FALSE, glm::value_ptr(model));
-    glUniform3fv(colorLocation, 1, glm::value_ptr(color));
-    glUniform3fv(handleColorLocation, 1, glm::value_ptr(handleColor));
     glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, nullptr);
     glBindVertexArray(static_cast<GLuint>(previousVao));
-    glUseProgram(static_cast<GLuint>(previousProgram));
     glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previousTexture));
     glActiveTexture(static_cast<GLenum>(previousActiveTexture));
 }
