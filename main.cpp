@@ -1,11 +1,14 @@
 #include "background.h"
 #include "book.h"
+#include "compass.h"
 #include "globe.h"
 #include "lute.h"
 #include "pipe_bundle.h"
+
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <glm/gtc/matrix_transform.hpp>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <iostream>
@@ -13,7 +16,60 @@
 #include <vector>
 
 namespace {
-void activateObject(const std::vector<Book *> &books, Globe &globe,
+struct Renderer {
+    const char *name;
+    bool (*initialize)();
+    void (*shutdown)();
+};
+
+const std::array<Renderer, 6> renderers{
+    {{"Lute", Lute::initialize, Lute::shutdown},
+     {"Book", Book::initialize, Book::shutdown},
+     {"Background", Background::initialize, Background::shutdown},
+     {"PipeBundle", PipeBundle::initialize, PipeBundle::shutdown},
+     {"Globe", Globe::initialize, Globe::shutdown},
+     {"Compass", Compass::initialize, Compass::shutdown}}};
+
+void shutdownRenderers() {
+    for (auto renderer = renderers.rbegin(); renderer != renderers.rend(); ++renderer)
+        renderer->shutdown();
+}
+
+bool initializeRenderers() {
+    for (const Renderer &renderer : renderers) {
+        if (renderer.initialize()) continue;
+        std::cerr << "Failed to initialize " << renderer.name << " renderer\n";
+        shutdownRenderers();
+        return false;
+    }
+    return true;
+}
+
+struct MouseClick {
+    glm::dvec2 position{0.0};
+
+    bool update(GLFWwindow *window) {
+        glfwGetCursorPos(window, &position.x, &position.y);
+        const bool focused = glfwGetWindowAttrib(window, GLFW_FOCUSED) == GLFW_TRUE;
+        const bool pressed = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+        if (pressed && !wasPressed) {
+            pressPosition = position;
+            candidate = focused;
+        }
+        if (!focused || glm::distance(position, pressPosition) > dragThreshold) candidate = false;
+        const bool clicked = wasPressed && !pressed && candidate;
+        wasPressed = pressed;
+        return clicked;
+    }
+
+private:
+    static constexpr double dragThreshold = 4.0;
+    glm::dvec2 pressPosition{0.0};
+    bool wasPressed = false;
+    bool candidate = false;
+};
+
+void activateObject(const std::vector<Book *> &books, Globe &globe, Compass &compass,
                     const glm::vec3 &rayStart, const glm::vec3 &rayEnd) {
     float nearest = std::numeric_limits<float>::infinity();
     std::function<void()> selectedClick;
@@ -21,13 +77,13 @@ void activateObject(const std::vector<Book *> &books, Globe &globe,
         float distance = 0.0f;
         if (object.hit(rayStart, rayEnd, &distance) && distance < nearest) {
             nearest = distance;
-            selectedClick = [&object, &rayStart, &rayEnd] {
-                object.handleClick(rayStart, rayEnd);
-            };
+            selectedClick = [&object, &rayStart, &rayEnd] { object.handleClick(rayStart, rayEnd); };
         }
     };
-    for (Book *book : books) consider(*book);
+    for (Book *book : books)
+        consider(*book);
     consider(globe);
+    consider(compass);
     if (selectedClick) selectedClick();
 }
 
@@ -71,13 +127,9 @@ struct OrbitCamera {
         if (focused) updateMovement(window, deltaTime);
     }
 
-    glm::vec3 position() const {
-        return target - radius * forward();
-    }
+    glm::vec3 position() const { return target - radius * forward(); }
 
-    glm::mat4 view() const {
-        return glm::lookAt(position(), target, glm::vec3(0.0f, 1.0f, 0.0f));
-    }
+    glm::mat4 view() const { return glm::lookAt(position(), target, glm::vec3(0.0f, 1.0f, 0.0f)); }
 
 private:
     void updateDrag(GLFWwindow *window, bool focused) {
@@ -122,7 +174,8 @@ int main() {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     glfwWindowHint(GLFW_SAMPLES, 4);
-    GLFWwindow *window = glfwCreateWindow(900, 700, "The Ambassadors - Lute and Book", nullptr, nullptr);
+    GLFWwindow *window =
+        glfwCreateWindow(900, 700, "The Ambassadors - Lute and Book", nullptr, nullptr);
     if (!window) {
         std::cerr << "Failed to create GLFW window\n";
         glfwTerminate();
@@ -136,52 +189,15 @@ int main() {
         return 1;
     }
     glEnable(GL_DEPTH_TEST);
-    if (!Lute::initialize()) {
-        std::cerr << "Failed to initialize Lute renderer\n";
-        glfwDestroyWindow(window);
-        glfwTerminate();
-        return 1;
-    }
-
-    if (!Book::initialize()) {
-        std::cerr << "Failed to initialize Book renderer\n";
-        Lute::shutdown();
-        glfwDestroyWindow(window);
-        glfwTerminate();
-        return 1;
-    }
-
-    if (!Background::initialize()) {
-        std::cerr << "Failed to initialize background renderer\n";
-        Book::shutdown();
-        Lute::shutdown();
-        glfwDestroyWindow(window);
-        glfwTerminate();
-        return 1;
-    }
-
-    if (!PipeBundle::initialize()) {
-        std::cerr << "Failed to initialize PipeBundle renderer\n";
-        Background::shutdown();
-        Book::shutdown();
-        Lute::shutdown();
-        glfwDestroyWindow(window);
-        glfwTerminate();
-        return 1;
-    }
-
-    if (!Globe::initialize()) {
-        std::cerr << "Failed to initialize Globe renderer\n";
-        PipeBundle::shutdown();
-        Background::shutdown();
-        Book::shutdown();
-        Lute::shutdown();
+    if (!initializeRenderers()) {
         glfwDestroyWindow(window);
         glfwTerminate();
         return 1;
     }
 
     Background background;
+    Compass compass(glm::vec3(2.10f, -1.13f, 0.62f), 0.90f);
+    compass.rotation = glm::vec3(-90.0f, 0.0f, -80.0f);
     Globe globe(glm::vec3(-2.30f, -0.42f, 0.10f));
     globe.rotation.z = -45.0f;
     PipeBundle pipes(glm::vec3(1.10f, -1.20f, 1.25f));
@@ -214,30 +230,19 @@ int main() {
     });
 
     double previousTime = glfwGetTime();
-    bool wasPressed = false;
-    bool clickCandidate = false;
-    glm::dvec2 pressPosition(0.0);
+    MouseClick mouse;
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
         const double currentTime = glfwGetTime();
         const double elapsed = glm::max(currentTime - previousTime, 0.0);
-        const float deltaTime =
-            glm::clamp(static_cast<float>(elapsed), 0.0f, 0.1f);
+        const float deltaTime = glm::clamp(static_cast<float>(elapsed), 0.0f, 0.1f);
         previousTime = currentTime;
         camera.update(window, deltaTime);
         globe.update(static_cast<float>(elapsed));
-        for (Book *object : books) object->update(deltaTime);
-        glm::dvec2 cursor;
-        glfwGetCursorPos(window, &cursor.x, &cursor.y);
-        const bool focused = glfwGetWindowAttrib(window, GLFW_FOCUSED) == GLFW_TRUE;
-        const bool pressed = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
-        if (pressed && !wasPressed) {
-            pressPosition = cursor;
-            clickCandidate = focused;
-        }
-        if (!focused || glm::distance(cursor, pressPosition) > 4.0) clickCandidate = false;
-        const bool clicked = wasPressed && !pressed && clickCandidate;
-        wasPressed = pressed;
+        compass.update(static_cast<float>(elapsed));
+        for (Book *object : books)
+            object->update(deltaTime);
+        const bool clicked = mouse.update(window);
         if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
             glfwSetWindowShouldClose(window, true);
 
@@ -248,37 +253,36 @@ int main() {
         glClearColor(0.035f, 0.065f, 0.045f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        glm::mat4 projection =
+        const glm::mat4 projection =
             glm::perspective(glm::radians(45.0f),
                              static_cast<float>(width) / static_cast<float>(height), 0.1f, 100.0f);
-        glm::mat4 view = camera.view();
+        const glm::mat4 view = camera.view();
         const glm::mat4 viewProjection = projection * view;
+        const glm::vec3 cameraPosition = camera.position();
         if (clicked) {
             int windowWidth = 0, windowHeight = 0;
             glfwGetWindowSize(window, &windowWidth, &windowHeight);
             if (windowWidth > 0 && windowHeight > 0) {
-                const float x = static_cast<float>(2.0 * cursor.x / windowWidth - 1.0);
-                const float y = static_cast<float>(1.0 - 2.0 * cursor.y / windowHeight);
+                const float x = static_cast<float>(2.0 * mouse.position.x / windowWidth - 1.0);
+                const float y = static_cast<float>(1.0 - 2.0 * mouse.position.y / windowHeight);
                 const glm::mat4 inverse = glm::inverse(viewProjection);
                 const glm::vec4 nearPoint = inverse * glm::vec4(x, y, -1.0f, 1.0f);
                 const glm::vec4 farPoint = inverse * glm::vec4(x, y, 1.0f, 1.0f);
-                activateObject(books, globe, glm::vec3(nearPoint) / nearPoint.w,
+                activateObject(books, globe, compass, glm::vec3(nearPoint) / nearPoint.w,
                                glm::vec3(farPoint) / farPoint.w);
             }
         }
-        background.draw(viewProjection, camera.position());
-        lute.draw(viewProjection, camera.position());
-        pipes.draw(viewProjection, camera.position());
-        globe.draw(viewProjection, camera.position());
-        for (const Book *object : books) object->draw(viewProjection, camera.position());
+        background.draw(viewProjection, cameraPosition);
+        pipes.draw(viewProjection, cameraPosition);
+        globe.draw(viewProjection, cameraPosition);
+        compass.draw(viewProjection, cameraPosition);
+        for (const Book *object : books)
+            object->draw(viewProjection, cameraPosition);
+        lute.draw(viewProjection, cameraPosition);
         glfwSwapBuffers(window);
     }
 
-    Globe::shutdown();
-    PipeBundle::shutdown();
-    Background::shutdown();
-    Book::shutdown();
-    Lute::shutdown();
+    shutdownRenderers();
     glfwDestroyWindow(window);
     glfwTerminate();
     return 0;

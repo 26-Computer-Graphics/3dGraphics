@@ -88,6 +88,8 @@
   <ItemGroup>
     <ClCompile Include="glad.c" />
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="compass.cpp" />
+    <ClCompile Include="globe.cpp" />
     <ClCompile Include="Geometry.cpp" />
     <ClCompile Include="ShaderProgram.cpp" />
     <ClCompile Include="Primitives.cpp" />
@@ -126,6 +128,8 @@
     <ClInclude Include="PolyhedralSundial.h" />
     <ClInclude Include="CylinderDial.h" />
     <ClInclude Include="book.h" />
+    <ClInclude Include="compass.h" />
+    <ClInclude Include="globe.h" />
     <ClInclude Include="book_pose_data.h" />
     <ClInclude Include="pipe_bundle.h" />
     <ClInclude Include="background.h" />
@@ -158,7 +162,24 @@
     <None Include="background_mesh_vshader.glsl" />
     <None Include="background_mesh_fshader.glsl" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="assets\BigBookPage.png" />
+    <None Include="assets\BottomGlobe-antique.png" />
+    <None Include="assets\BottomGlobe.png" />
+    <None Include="assets\SmallBookPage.png" />
+    <None Include="assets\curtain_damask.png" />
+    <None Include="assets\curtain_damask.svg" />
+    <None Include="assets\marble_stains.png" />
+    <None Include="assets\marble_stains.prompt.txt" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <Target Name="CopySceneTextures" AfterTargets="Build">
+    <ItemGroup>
+      <SceneTexture Include="$(ProjectDir)assets\BigBookPage.png;$(ProjectDir)assets\BottomGlobe-antique.png;$(ProjectDir)assets\BottomGlobe.png;$(ProjectDir)assets\SmallBookPage.png;$(ProjectDir)assets\curtain_damask.png;$(ProjectDir)assets\marble_stains.png" />
+    </ItemGroup>
+    <MakeDir Directories="$(OutDir)assets" />
+    <Copy SourceFiles="@(SceneTexture)" DestinationFolder="$(OutDir)assets" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

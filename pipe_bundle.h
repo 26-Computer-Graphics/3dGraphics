@@ -4,8 +4,6 @@
 #include <memory>
 #include <vector>
 
-class ShaderProgram;
-
 class PipeBundle {
 public:
     struct Pipe {
@@ -21,15 +19,14 @@ public:
     float size = 1.0f;
     float gap = 0.0f;
     float bandLength = 0.38f;
-    std::vector<Pipe> pipes{{0.64f, 0.055f}, {0.78f, 0.052f},
-                             {0.88f, 0.049f}, {1.05f, 0.046f},
-                             {0.74f, 0.043f}, {0.50f, 0.040f}};
+    std::vector<Pipe> pipes{{0.64f, 0.055f}, {0.78f, 0.052f}, {0.88f, 0.049f},
+                            {1.05f, 0.046f}, {0.74f, 0.043f}, {0.50f, 0.040f}};
 
     explicit PipeBundle(const glm::vec3 &position = glm::vec3(0.0f));
 
     static bool initialize();
     static void shutdown();
-    void draw(ShaderProgram *shader) const;
+    void draw(const glm::mat4 &viewProjection, const glm::vec3 &cameraPosition) const;
 
 private:
     struct Layout;
