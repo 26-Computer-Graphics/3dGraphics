@@ -34,7 +34,6 @@ public:
     void toggleSpin() { spinning = !spinning; }
     bool isSpinning() const { return spinning; }
     void update(float dt);
-    std::vector<glm::vec3> getNormals() const;
 
     static constexpr float BASE_W = 0.8f, BASE_D = 0.8f, BASE_T = 0.04f;
     static constexpr float PLATE_T = 0.03f;

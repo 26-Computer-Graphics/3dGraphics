@@ -13,8 +13,8 @@
 
 namespace {
 GLuint program = 0, vao = 0, vbo = 0, ebo = 0;
-GLint mvpLocation = -1, modelLocation = -1, colorLocation = -1, rimColorLocation = -1;
-GLint cameraPositionLocation = -1, specularStrengthLocation = -1;
+GLint modelLocation = -1, colorLocation = -1, rimColorLocation = -1;
+GLint specularStrengthLocation = -1;
 GLint radiusToLengthLocation = -1, holesLocation = -1, cutHolesLocation = -1;
 GLsizei pipeIndexCount = 0, bandIndexCount = 0;
 size_t pipeVertexCount = 0;
@@ -480,8 +480,8 @@ void PipeBundle::shutdown() {
     if (vbo) glDeleteBuffers(1, &vbo);
     if (vao) glDeleteVertexArrays(1, &vao);
     vao = vbo = ebo = 0;
-    mvpLocation = modelLocation = colorLocation = rimColorLocation = -1;
-    cameraPositionLocation = specularStrengthLocation = -1;
+    modelLocation = colorLocation = rimColorLocation = -1;
+    specularStrengthLocation = -1;
     radiusToLengthLocation = holesLocation = cutHolesLocation = -1;
     pipeIndexCount = bandIndexCount = 0;
     pipeVertexCount = 0;

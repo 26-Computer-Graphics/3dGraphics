@@ -41,10 +41,7 @@ bool loadMapTexture() {
     if (separator == std::wstring::npos) return false;
     path.resize(separator + 1);
     path += L"assets\\BottomGlobe-antique.png";
-    for (const std::wstring candidate : {L"assets\\BottomGlobe-antique.png", L"BottomGlobe-antique.png"}) {
-        if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) break;
-        path = candidate;
-    }
+    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) path = L"assets\\BottomGlobe-antique.png";
 
     ComSession com;
     if (FAILED(com.result) && com.result != RPC_E_CHANGED_MODE) return false;

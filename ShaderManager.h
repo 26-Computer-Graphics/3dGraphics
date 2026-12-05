@@ -13,7 +13,6 @@ public:
     ShaderProgram shadowDepth;
     ShaderProgram carpet;
     ShaderProgram anamorph;
-    ShaderProgram floor;
     ShaderProgram quadrant;
     ShaderProgram polyhedralSundial;
     ShaderProgram cylinderDial;

@@ -116,7 +116,6 @@
     <ClCompile Include="book.cpp" />
     <ClCompile Include="pipe_bundle.cpp" />
     <ClCompile Include="background.cpp" />
-    <ClCompile Include="Floor.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="InitShader.h" />
@@ -152,11 +151,8 @@
     <ClInclude Include="book_pose_data.h" />
     <ClInclude Include="pipe_bundle.h" />
     <ClInclude Include="background.h" />
-    <ClInclude Include="Floor.h" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="fshader.glsl" />
-    <None Include="vshader.glsl" />
     <None Include="torquetum_mesh_vshader.glsl" />
     <None Include="torquetum_mesh_fshader.glsl" />
     <None Include="table_mesh_vshader.glsl" />
@@ -167,9 +163,6 @@
     <None Include="carpet_mesh_fshader.glsl" />
     <None Include="anamorph_mesh_vshader.glsl" />
     <None Include="anamorph_mesh_fshader.glsl" />
-    <None Include="floor_mesh_vshader.glsl" />
-    <None Include="floor_mesh_fshader.glsl" />
-    <None Include="carpet.jpg" />
     <None Include="lute_mesh_vshader.glsl" />
     <None Include="lute_mesh_fshader.glsl" />
     <None Include="celestialglobe_mesh_vshader.glsl" />
@@ -191,6 +184,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="assets\BigBookPage.png" />
+    <None Include="assets\carpet.jpg" />
     <None Include="assets\BottomGlobe-antique.png" />
     <None Include="assets\SmallBookPage.png" />
     <None Include="assets\curtain_damask.png" />
@@ -202,7 +196,7 @@
   </ImportGroup>
   <Target Name="CopySceneTextures" AfterTargets="Build">
     <ItemGroup>
-      <SceneTexture Include="$(ProjectDir)assets\BigBookPage.png;$(ProjectDir)assets\BottomGlobe-antique.png;$(ProjectDir)assets\SmallBookPage.png;$(ProjectDir)assets\curtain_damask.png;$(ProjectDir)assets\marble_stains.png" />
+      <SceneTexture Include="$(ProjectDir)assets\BigBookPage.png;$(ProjectDir)assets\carpet.jpg;$(ProjectDir)assets\BottomGlobe-antique.png;$(ProjectDir)assets\SmallBookPage.png;$(ProjectDir)assets\curtain_damask.png;$(ProjectDir)assets\marble_stains.png" />
     </ItemGroup>
     <MakeDir Directories="$(OutDir)assets" />
     <Copy SourceFiles="@(SceneTexture)" DestinationFolder="$(OutDir)assets" SkipUnchangedFiles="true" />

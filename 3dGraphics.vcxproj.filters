@@ -108,9 +108,6 @@
     <ClCompile Include="background.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="Floor.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="InitShader.h">
@@ -212,17 +209,8 @@
     <ClInclude Include="background.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Floor.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <None Include="vshader.glsl">
-      <Filter>Shader Files</Filter>
-    </None>
-    <None Include="fshader.glsl">
-      <Filter>Shader Files</Filter>
-    </None>
     <None Include="torquetum_mesh_vshader.glsl">
       <Filter>Shader Files</Filter>
     </None>
@@ -251,12 +239,6 @@
       <Filter>Shader Files</Filter>
     </None>
     <None Include="anamorph_mesh_fshader.glsl">
-      <Filter>Shader Files</Filter>
-    </None>
-    <None Include="floor_mesh_vshader.glsl">
-      <Filter>Shader Files</Filter>
-    </None>
-    <None Include="floor_mesh_fshader.glsl">
       <Filter>Shader Files</Filter>
     </None>
     <None Include="lute_mesh_vshader.glsl">

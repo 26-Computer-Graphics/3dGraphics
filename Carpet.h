@@ -13,9 +13,8 @@ public:
     Carpet(const Carpet &) = delete;
     Carpet &operator=(const Carpet &) = delete;
 
-    void init(const char *textureFile = "carpet.jpg");
+    void init(const char *textureFile = "assets/carpet.jpg");
     void draw(ShaderProgram *shader);
-    std::vector<glm::vec3> getNormals() const;
 
     glm::vec3 surfacePoint(float x, float z) const;
 

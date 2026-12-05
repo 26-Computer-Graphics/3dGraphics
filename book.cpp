@@ -42,10 +42,7 @@ bool loadPageTexture(const wchar_t *filename, GLuint &texture) {
     path.resize(separator + 1);
     path += L"assets\\";
     path += filename;
-    for (const std::wstring &candidate : {std::wstring(L"assets\\") + filename, std::wstring(filename)}) {
-        if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) break;
-        path = candidate;
-    }
+    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) path = std::wstring(L"assets\\") + filename;
 
     struct ComSession {
         HRESULT result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);

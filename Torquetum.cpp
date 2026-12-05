@@ -42,15 +42,6 @@ void Torquetum::drawPart(TriMesh *mesh, const glm::mat4 &M, const glm::vec3 &col
     mesh->render(shader);
 }
 
-std::vector<glm::vec3> Torquetum::getNormals() const
-{
-    std::vector<glm::vec3> normals;
-    const TriMesh *all[] = { base, equatorPlate, disk, bar, vane, pad, neck, crista, semis, rod, bracket, strut, bob };
-    for (const TriMesh *m : all)
-        if (m) normals.insert(normals.end(), m->getNormals().begin(), m->getNormals().end());
-    return normals;
-}
-
 // 경첩 좌표계에서 +x 방향으로 dist만큼 떨어진, angleDeg만큼 기운 판 아래를 받치는 세로 막대의 행렬을 만든다.
 glm::mat4 Torquetum::strutTransform(float dist, float angleDeg) const
 {
