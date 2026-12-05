@@ -26,7 +26,10 @@ constexpr float pi = 3.14159265359f;
 
 struct ComSession {
     HRESULT result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    ~ComSession() { if (SUCCEEDED(result)) CoUninitialize(); }
+
+    ~ComSession() {
+        if (SUCCEEDED(result)) CoUninitialize();
+    }
 };
 
 bool loadMapTexture() {
@@ -52,19 +55,25 @@ bool loadMapTexture() {
     ComPtr<IWICFormatConverter> converter;
     HRESULT result = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
                                       IID_PPV_ARGS(factory.GetAddressOf()));
-    if (SUCCEEDED(result)) result = factory->CreateDecoderFromFilename(path.c_str(), nullptr,
-        GENERIC_READ, WICDecodeMetadataCacheOnLoad, decoder.GetAddressOf());
+    if (SUCCEEDED(result))
+        result = factory->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ,
+                                                    WICDecodeMetadataCacheOnLoad,
+                                                    decoder.GetAddressOf());
     if (SUCCEEDED(result)) result = decoder->GetFrame(0, frame.GetAddressOf());
     UINT width = 0, height = 0;
     if (SUCCEEDED(result)) result = frame->GetSize(&width, &height);
-    if (SUCCEEDED(result) && (!width || !height || width > 4096 || height > 4096)) result = E_INVALIDARG;
+    if (SUCCEEDED(result) && (!width || !height || width > 4096 || height > 4096))
+        result = E_INVALIDARG;
     if (SUCCEEDED(result)) result = factory->CreateFormatConverter(converter.GetAddressOf());
-    if (SUCCEEDED(result)) result = converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppRGBA,
-        WICBitmapDitherTypeNone, nullptr, 0.0, WICBitmapPaletteTypeCustom);
+    if (SUCCEEDED(result))
+        result = converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppRGBA,
+                                       WICBitmapDitherTypeNone, nullptr, 0.0,
+                                       WICBitmapPaletteTypeCustom);
     std::vector<unsigned char> pixels;
     if (SUCCEEDED(result)) {
         pixels.resize(static_cast<size_t>(width) * height * 4);
-        result = converter->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size()), pixels.data());
+        result = converter->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size()),
+                                       pixels.data());
     }
     if (FAILED(result)) {
         std::wcerr << L"Failed to load globe texture: " << path << L" (" << result << L")\n";
@@ -78,8 +87,8 @@ bool loadMapTexture() {
     if (!mapTexture) return false;
     glBindTexture(GL_TEXTURE_2D, mapTexture);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(width), static_cast<GLsizei>(height),
-                 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(width),
+                 static_cast<GLsizei>(height), 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
@@ -106,11 +115,12 @@ struct Mesh {
     glm::vec3 maximum{-std::numeric_limits<float>::max()};
 };
 
-void appendSphere(Mesh &mesh, const glm::vec3 &center, const glm::vec3 &scale,
-                  int slices, int stacks, float handle) {
+void appendSphere(Mesh &mesh, const glm::vec3 &center, const glm::vec3 &scale, int slices,
+                  int stacks, float handle) {
     const unsigned int first = static_cast<unsigned int>(mesh.vertices.size());
     const auto vertex = [&](const glm::vec3 &direction, const glm::vec2 &uv) {
-        mesh.vertices.push_back({center + scale * direction, glm::normalize(direction / scale), handle, uv});
+        mesh.vertices.push_back(
+            {center + scale * direction, glm::normalize(direction / scale), handle, uv});
     };
     for (int row = 1; row < stacks; ++row) {
         const float latitude = pi * row / stacks;
@@ -151,20 +161,24 @@ void appendHemisphere(Mesh &mesh, float side, float base, float radius, float to
     const unsigned int first = static_cast<unsigned int>(mesh.vertices.size());
     const glm::vec3 center(0, side * base, 0);
     if (hasPole)
-        mesh.vertices.push_back({center + glm::vec3(0, side * radius, 0), glm::vec3(0, side, 0), 1.0f});
+        mesh.vertices.push_back(
+            {center + glm::vec3(0, side * radius, 0), glm::vec3(0, side, 0), 1.0f});
     for (unsigned int row = hasPole ? 1 : 0; row <= rows; ++row) {
         const float latitude = glm::mix(topLatitude, 0.5f * pi, static_cast<float>(row) / rows);
         const float height = row == rows ? 0.0f : std::cos(latitude);
         const float radial = row == rows ? 1.0f : std::sin(latitude);
         for (unsigned int column = 0; column < segments; ++column) {
             const float angle = 2.0f * pi * column / segments;
-            const glm::vec3 normal(radial * std::cos(angle), side * height, radial * std::sin(angle));
+            const glm::vec3 normal(radial * std::cos(angle), side * height,
+                                   radial * std::sin(angle));
             mesh.vertices.push_back({center + radius * normal, normal, 1.0f});
         }
     }
     const auto triangle = [&](unsigned int a, unsigned int b, unsigned int c) {
-        if (side > 0.0f) mesh.indices.insert(mesh.indices.end(), {a, b, c});
-        else mesh.indices.insert(mesh.indices.end(), {a, c, b});
+        if (side > 0.0f)
+            mesh.indices.insert(mesh.indices.end(), {a, b, c});
+        else
+            mesh.indices.insert(mesh.indices.end(), {a, c, b});
     };
     const unsigned int firstRing = first + (hasPole ? 1 : 0);
     const unsigned int ringCount = rows + (hasPole ? 0 : 1);
@@ -190,7 +204,8 @@ void appendHandleShaft(Mesh &mesh, float side, float base, float length) {
     for (unsigned int row = 0; row <= rows; ++row) {
         const float t = static_cast<float>(row) / rows;
         int section = 0;
-        while (section < lastProfilePoint - 1 && t > profile[section + 1].x) ++section;
+        while (section < lastProfilePoint - 1 && t > profile[section + 1].x)
+            ++section;
         const glm::vec2 a = profile[section], b = profile[section + 1];
         const float u = (t - a.x) / (b.x - a.x);
         const float radius = glm::mix(a.y, b.y, u * u * (3.0f - 2.0f * u));
@@ -199,8 +214,8 @@ void appendHandleShaft(Mesh &mesh, float side, float base, float length) {
             const float angle = 2.0f * pi * column / segments;
             const float x = std::cos(angle), z = std::sin(angle);
             const glm::vec3 normal = glm::normalize(glm::vec3(x, -side * slope, z));
-            mesh.vertices.push_back({glm::vec3(radius * x, side * (base + length * t), radius * z),
-                                     normal, 1.0f});
+            mesh.vertices.push_back(
+                {glm::vec3(radius * x, side * (base + length * t), radius * z), normal, 1.0f});
         }
     }
     for (unsigned int row = 0; row < rows; ++row) {
@@ -209,8 +224,10 @@ void appendHandleShaft(Mesh &mesh, float side, float base, float length) {
             const unsigned int b = a + segments;
             const unsigned int c = first + row * segments + (column + 1) % segments;
             const unsigned int d = c + segments;
-            if (side > 0.0f) mesh.indices.insert(mesh.indices.end(), {a, b, c, c, b, d});
-            else mesh.indices.insert(mesh.indices.end(), {a, c, b, c, d, b});
+            if (side > 0.0f)
+                mesh.indices.insert(mesh.indices.end(), {a, b, c, c, b, d});
+            else
+                mesh.indices.insert(mesh.indices.end(), {a, c, b, c, d, b});
         }
     }
     for (int end = 0; end < 2; ++end) {
@@ -221,18 +238,21 @@ void appendHandleShaft(Mesh &mesh, float side, float base, float length) {
         mesh.vertices.push_back({glm::vec3(0, y, 0), normal, 1.0f});
         for (unsigned int column = 0; column < segments; ++column) {
             const float angle = 2.0f * pi * column / segments;
-            mesh.vertices.push_back({glm::vec3(radius * std::cos(angle), y, radius * std::sin(angle)),
-                                     normal, 1.0f});
+            mesh.vertices.push_back(
+                {glm::vec3(radius * std::cos(angle), y, radius * std::sin(angle)), normal, 1.0f});
         }
         for (unsigned int column = 0; column < segments; ++column) {
             const unsigned int a = center + 1 + column, b = center + 1 + (column + 1) % segments;
-            if (normal.y > 0.0f) mesh.indices.insert(mesh.indices.end(), {center, b, a});
-            else mesh.indices.insert(mesh.indices.end(), {center, a, b});
+            if (normal.y > 0.0f)
+                mesh.indices.insert(mesh.indices.end(), {center, b, a});
+            else
+                mesh.indices.insert(mesh.indices.end(), {center, a, b});
         }
     }
     const float domeRadius = profile[lastProfilePoint].y * 0.875f;
     const float smallDomeRadius = domeRadius / 3.0f;
-    const float smallDomeBase = base + length + std::sqrt(domeRadius * domeRadius - smallDomeRadius * smallDomeRadius);
+    const float smallDomeBase =
+        base + length + std::sqrt(domeRadius * domeRadius - smallDomeRadius * smallDomeRadius);
     appendHemisphere(mesh, side, base + length, domeRadius, smallDomeRadius);
     appendHemisphere(mesh, side, smallDomeBase, smallDomeRadius);
 }
@@ -244,8 +264,8 @@ Mesh createMesh() {
     constexpr float handleScale = 0.75f;
     for (float side : {-1.0f, 1.0f}) {
         const size_t firstHandleVertex = mesh.vertices.size();
-        appendSphere(mesh, glm::vec3(0, side * handleBase, 0), glm::vec3(0.17f, 0.055f, 0.17f),
-                     32, 16, 1.0f);
+        appendSphere(mesh, glm::vec3(0, side * handleBase, 0), glm::vec3(0.17f, 0.055f, 0.17f), 32,
+                     16, 1.0f);
         appendHandleShaft(mesh, side, handleBase, 0.75f);
         const glm::vec3 attachment(0, side, 0);
         for (size_t index = firstHandleVertex; index < mesh.vertices.size(); ++index) {
@@ -312,7 +332,8 @@ bool Globe::hit(const glm::vec3 &rayStart, const glm::vec3 &rayEnd, float *dista
     float enter = 0.0f, exit = 1.0f;
     for (int axis = 0; axis < 3; ++axis) {
         if (std::abs(direction[axis]) < 0.00000001f) {
-            if (origin[axis] < mesh.minimum[axis] || origin[axis] > mesh.maximum[axis]) return false;
+            if (origin[axis] < mesh.minimum[axis] || origin[axis] > mesh.maximum[axis])
+                return false;
         } else {
             const float a = (mesh.minimum[axis] - origin[axis]) / direction[axis];
             const float b = (mesh.maximum[axis] - origin[axis]) / direction[axis];
@@ -365,14 +386,21 @@ bool Globe::initialize() {
     }
     glBindVertexArray(vao);
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    glBufferData(GL_ARRAY_BUFFER, mesh.vertices.size() * sizeof(Vertex), mesh.vertices.data(), GL_STATIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, mesh.vertices.size() * sizeof(Vertex), mesh.vertices.data(),
+                 GL_STATIC_DRAW);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, mesh.indices.size() * sizeof(unsigned int), mesh.indices.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<const void *>(offsetof(Vertex, position)));
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<const void *>(offsetof(Vertex, normal)));
-    glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<const void *>(offsetof(Vertex, handle)));
-    glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<const void *>(offsetof(Vertex, uv)));
-    for (GLuint attribute = 0; attribute < 4; ++attribute) glEnableVertexAttribArray(attribute);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, mesh.indices.size() * sizeof(unsigned int),
+                 mesh.indices.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
+                          reinterpret_cast<const void *>(offsetof(Vertex, position)));
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
+                          reinterpret_cast<const void *>(offsetof(Vertex, normal)));
+    glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, sizeof(Vertex),
+                          reinterpret_cast<const void *>(offsetof(Vertex, handle)));
+    glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex),
+                          reinterpret_cast<const void *>(offsetof(Vertex, uv)));
+    for (GLuint attribute = 0; attribute < 4; ++attribute)
+        glEnableVertexAttribArray(attribute);
     glBindVertexArray(static_cast<GLuint>(previousVao));
     glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(previousBuffer));
     indexCount = static_cast<GLsizei>(mesh.indices.size());

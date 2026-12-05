@@ -9,25 +9,27 @@
 #include <glad/glad.h>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <iostream>
 #include <limits>
-#include <cmath>
-#include <vector>
-#include <algorithm>
-#include <cstdint>
 #include <string>
+#include <vector>
 
 #pragma comment(lib, "windowscodecs.lib")
 #pragma comment(lib, "ole32.lib")
 
 namespace {
 GLuint vao = 0, vbo = 0, ebo = 0;
+GLuint materialVbo = 0, leatherTexture = 0;
 GLuint pageUvVbo = 0;
 std::array<GLuint, 2> pageTextures{};
 constexpr std::array<float, 24> cubeVertices = {
     -0.5f, -0.5f, -0.5f, 0.5f, -0.5f, -0.5f, 0.5f, 0.5f, -0.5f, -0.5f, 0.5f, -0.5f,
-    -0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f, 0.5f, 0.5f, 0.5f, -0.5f, 0.5f, 0.5f};
+    -0.5f, -0.5f, 0.5f,  0.5f, -0.5f, 0.5f,  0.5f, 0.5f, 0.5f,  -0.5f, 0.5f, 0.5f};
 constexpr int curveSegments = 32;
+constexpr std::array<size_t, 2> coverPartIndices{0, 2};
 using CurvedVertices = std::array<float, 12 * (curveSegments + 1)>;
 
 bool loadPageTexture(const wchar_t *filename, GLuint &texture) {
@@ -47,8 +49,12 @@ bool loadPageTexture(const wchar_t *filename, GLuint &texture) {
 
     struct ComSession {
         HRESULT result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-        ~ComSession() { if (SUCCEEDED(result)) CoUninitialize(); }
+
+        ~ComSession() {
+            if (SUCCEEDED(result)) CoUninitialize();
+        }
     } com;
+
     if (FAILED(com.result) && com.result != RPC_E_CHANGED_MODE) return false;
     using Microsoft::WRL::ComPtr;
     ComPtr<IWICImagingFactory> factory;
@@ -57,19 +63,25 @@ bool loadPageTexture(const wchar_t *filename, GLuint &texture) {
     ComPtr<IWICFormatConverter> converter;
     HRESULT result = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
                                       IID_PPV_ARGS(factory.GetAddressOf()));
-    if (SUCCEEDED(result)) result = factory->CreateDecoderFromFilename(path.c_str(), nullptr,
-        GENERIC_READ, WICDecodeMetadataCacheOnLoad, decoder.GetAddressOf());
+    if (SUCCEEDED(result))
+        result = factory->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ,
+                                                    WICDecodeMetadataCacheOnLoad,
+                                                    decoder.GetAddressOf());
     if (SUCCEEDED(result)) result = decoder->GetFrame(0, frame.GetAddressOf());
     UINT width = 0, height = 0;
     if (SUCCEEDED(result)) result = frame->GetSize(&width, &height);
-    if (SUCCEEDED(result) && (!width || !height || width > 4096 || height > 4096)) result = E_INVALIDARG;
+    if (SUCCEEDED(result) && (!width || !height || width > 4096 || height > 4096))
+        result = E_INVALIDARG;
     if (SUCCEEDED(result)) result = factory->CreateFormatConverter(converter.GetAddressOf());
-    if (SUCCEEDED(result)) result = converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppRGBA,
-        WICBitmapDitherTypeNone, nullptr, 0.0, WICBitmapPaletteTypeCustom);
+    if (SUCCEEDED(result))
+        result = converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppRGBA,
+                                       WICBitmapDitherTypeNone, nullptr, 0.0,
+                                       WICBitmapPaletteTypeCustom);
     std::vector<unsigned char> pixels;
     if (SUCCEEDED(result)) {
         pixels.resize(size_t(width) * height * 4);
-        result = converter->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size()), pixels.data());
+        result = converter->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size()),
+                                       pixels.data());
     }
     if (FAILED(result)) {
         std::wcerr << L"Failed to load book page texture: " << path << L" (" << result << L")\n";
@@ -82,8 +94,8 @@ bool loadPageTexture(const wchar_t *filename, GLuint &texture) {
     if (!texture) return false;
     glBindTexture(GL_TEXTURE_2D, texture);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(width), static_cast<GLsizei>(height),
-                 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(width),
+                 static_cast<GLsizei>(height), 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
@@ -94,6 +106,90 @@ bool loadPageTexture(const wchar_t *filename, GLuint &texture) {
     glPixelStorei(GL_UNPACK_ALIGNMENT, previousAlignment);
     glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previousTexture));
     return uploadedWidth == static_cast<GLint>(width);
+}
+
+bool createLeatherTexture() {
+    constexpr int size = 256;
+    const auto randomValue = [](int x, int y, int period, std::uint32_t seed) {
+        x = (x % period + period) % period;
+        y = (y % period + period) % period;
+        std::uint32_t value = std::uint32_t(x) * 374761393u + std::uint32_t(y) * 668265263u + seed;
+        value = (value ^ (value >> 13)) * 1274126177u;
+        value ^= value >> 16;
+        return float(value & 0x00ffffffu) / 16777215.0f;
+    };
+    const auto noise = [&](glm::vec2 uv, int period) {
+        const glm::vec2 point = uv * float(period);
+        const glm::ivec2 cell(glm::floor(point));
+        const glm::vec2 fraction = glm::fract(point);
+        const glm::vec2 weight = fraction * fraction * (3.0f - 2.0f * fraction);
+        return glm::mix(glm::mix(randomValue(cell.x, cell.y, period, 15731u),
+                                 randomValue(cell.x + 1, cell.y, period, 15731u), weight.x),
+                        glm::mix(randomValue(cell.x, cell.y + 1, period, 15731u),
+                                 randomValue(cell.x + 1, cell.y + 1, period, 15731u), weight.x),
+                        weight.y);
+    };
+    std::vector<float> heights(size * size), mottling(size * size);
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const glm::vec2 uv = (glm::vec2(x, y) + 0.5f) / float(size);
+            constexpr int cells = 24;
+            const glm::vec2 point = uv * float(cells);
+            const glm::ivec2 cell(glm::floor(point));
+            float first = 100.0f, second = 100.0f;
+            for (int j = -1; j <= 1; ++j) {
+                for (int i = -1; i <= 1; ++i) {
+                    const int cx = cell.x + i, cy = cell.y + j;
+                    const glm::vec2 center = glm::vec2(cx, cy) + 0.1f +
+                                             0.8f * glm::vec2(randomValue(cx, cy, cells, 4271u),
+                                                              randomValue(cx, cy, cells, 9127u));
+                    const float distance = glm::length(point - center);
+                    if (distance < first) {
+                        second = first;
+                        first = distance;
+                    } else
+                        second = glm::min(second, distance);
+                }
+            }
+            const size_t index = size_t(y) * size + x;
+            heights[index] =
+                0.78f * glm::smoothstep(0.015f, 0.22f, second - first) + 0.22f * noise(uv, 64);
+            mottling[index] = 0.72f * noise(uv, 4) + 0.28f * noise(uv, 9);
+        }
+    }
+    const auto height = [&](int x, int y) {
+        return heights[size_t((y + size) % size) * size + (x + size) % size];
+    };
+    const auto byte = [](float value) {
+        return static_cast<unsigned char>(glm::clamp(value, 0.0f, 1.0f) * 255.0f + 0.5f);
+    };
+    std::vector<unsigned char> pixels(size * size * 4);
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const size_t index = size_t(y) * size + x;
+            const glm::vec3 normal =
+                glm::normalize(glm::vec3((height(x - 1, y) - height(x + 1, y)) * 0.55f,
+                                         (height(x, y - 1) - height(x, y + 1)) * 0.55f, 1.0f));
+            pixels[4 * index] = byte(normal.x * 0.5f + 0.5f);
+            pixels[4 * index + 1] = byte(normal.y * 0.5f + 0.5f);
+            pixels[4 * index + 2] = byte(heights[index]);
+            pixels[4 * index + 3] = byte(mottling[index]);
+        }
+    }
+    GLint previousTexture = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
+    glGenTextures(1, &leatherTexture);
+    if (!leatherTexture) return false;
+    glBindTexture(GL_TEXTURE_2D, leatherTexture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size, size, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 pixels.data());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previousTexture));
+    return true;
 }
 
 const std::vector<unsigned int> curveIndices = [] {
@@ -127,9 +223,12 @@ CurvedVertices bendBlock(const glm::mat4 &spine, float restLength) {
         float low = 0.0f, high = 3.14159265359f;
         for (int iteration = 0; iteration < 24; ++iteration) {
             const float mid = (low + high) * 0.5f;
-            const float chordRatio = std::sin(mid) / (curveSegments * std::sin(mid / curveSegments));
-            if (chordRatio > ratio) low = mid;
-            else high = mid;
+            const float chordRatio =
+                std::sin(mid) / (curveSegments * std::sin(mid / curveSegments));
+            if (chordRatio > ratio)
+                low = mid;
+            else
+                high = mid;
         }
         halfAngle = (low + high) * 0.5f;
     }
@@ -138,14 +237,15 @@ CurvedVertices bendBlock(const glm::mat4 &spine, float restLength) {
         const float angle = t * halfAngle;
         glm::vec3 edge = midpoint + span * (t * 0.5f);
         if (halfAngle > 0.0f && i != 0 && i != curveSegments) {
-            const float radius = restLength / (2.0f * curveSegments * std::sin(halfAngle / curveSegments));
+            const float radius =
+                restLength / (2.0f * curveSegments * std::sin(halfAngle / curveSegments));
             edge = midpoint + radius * (direction * std::sin(angle) -
-                inward * (std::cos(angle) - std::cos(halfAngle)));
+                                        inward * (std::cos(angle) - std::cos(halfAngle)));
         }
-        const glm::vec3 width = thicknessLength *
-            (inward * std::cos(angle) - direction * std::sin(angle));
+        const glm::vec3 width =
+            thicknessLength * (inward * std::cos(angle) - direction * std::sin(angle));
         const glm::vec3 corners[] = {edge - depth * 0.5f, edge + width - depth * 0.5f,
-                                    edge + width + depth * 0.5f, edge + depth * 0.5f};
+                                     edge + width + depth * 0.5f, edge + depth * 0.5f};
         for (int corner = 0; corner < 4; ++corner) {
             for (int axis = 0; axis < 3; ++axis) {
                 vertices[12 * i + 3 * corner + axis] = corners[corner][axis];
@@ -170,8 +270,7 @@ std::array<glm::mat4, 2> setSquareParts(const glm::mat4 &frame) {
     const float length = glm::length(glm::vec3(frame[2]));
     const float reach = length * 0.25f;
     const glm::vec3 elbow = glm::vec3(frame[3]) + axis * ((length - width) * 0.5f);
-    const glm::mat4 shortArm(glm::vec4(along * reach, 0), frame[1],
-                             glm::vec4(axis * width, 0),
+    const glm::mat4 shortArm(glm::vec4(along * reach, 0), frame[1], glm::vec4(axis * width, 0),
                              glm::vec4(elbow + along * ((width + reach) * 0.5f), 1));
     return {frame, shortArm};
 }
@@ -179,8 +278,8 @@ std::array<glm::mat4, 2> setSquareParts(const glm::mat4 &frame) {
 glm::vec4 setSquareEndPlane(const glm::mat4 &part, size_t arm) {
     const float length = glm::length(glm::vec3(part[arm == 0 ? 2 : 0]));
     const float width = glm::length(glm::vec3(part[arm == 0 ? 0 : 2]));
-    return glm::vec4(arm == 0 ? width : length, 0.0f,
-                     arm == 0 ? -length : -width, (width - length) * 0.5f);
+    return glm::vec4(arm == 0 ? width : length, 0.0f, arm == 0 ? -length : -width,
+                     (width - length) * 0.5f);
 }
 
 std::array<float, 24> setSquareVertices(const glm::mat4 &part, size_t arm) {
@@ -197,7 +296,7 @@ std::array<float, 24> setSquareVertices(const glm::mat4 &part, size_t arm) {
 
 constexpr int pageSteps = 48;
 constexpr int pageRingSize = 2 * (pageSteps + 1);
-using PageVertices = std::array<float, 3 * pageRingSize * (curveSegments + 1)>;
+constexpr size_t pageFloatCount = 3 * pageRingSize * (curveSegments + 1);
 
 const std::vector<unsigned int> pageIndices = [] {
     std::vector<unsigned int> indices;
@@ -205,8 +304,8 @@ const std::vector<unsigned int> pageIndices = [] {
         for (unsigned int j = 0; j < pageRingSize; ++j) {
             const unsigned int a = row * pageRingSize + j;
             const unsigned int b = row * pageRingSize + (j + 1) % pageRingSize;
-            indices.insert(indices.end(), {a, b, a + pageRingSize,
-                                           b, b + pageRingSize, a + pageRingSize});
+            indices.insert(indices.end(),
+                           {a, b, a + pageRingSize, b, b + pageRingSize, a + pageRingSize});
         }
     }
     for (unsigned int j = 0; j < pageSteps; ++j) {
@@ -216,19 +315,37 @@ const std::vector<unsigned int> pageIndices = [] {
     constexpr unsigned int end = curveSegments * pageRingSize;
     for (unsigned int j = 0; j < pageSteps; ++j) {
         const unsigned int k = pageRingSize - 1 - j;
-        indices.insert(indices.end(), {end + j, end + j + 1, end + k,
-                                       end + j + 1, end + k - 1, end + k});
+        indices.insert(indices.end(),
+                       {end + j, end + j + 1, end + k, end + j + 1, end + k - 1, end + k});
     }
     return indices;
 }();
+
 glm::vec3 bindingPoint(const CurvedVertices &spine, float ring) {
     const int a = static_cast<int>(ring);
     const int b = glm::min(a + 1, curveSegments);
     const auto point = [&](int index) {
         return (glm::make_vec3(spine.data() + 12 * index + 3) +
-                glm::make_vec3(spine.data() + 12 * index + 6)) * 0.5f;
+                glm::make_vec3(spine.data() + 12 * index + 6)) *
+               0.5f;
     };
     return glm::mix(point(a), point(b), ring - a);
+}
+
+float pageLayerGap(const CurvedVertices &spine, const std::array<glm::mat4, 5> &frames, int packet,
+                   float bindingRing) {
+    const int start = packet == 0 ? firstPageRing : lastPageRing;
+    const glm::vec3 normal = glm::normalize(glm::vec3(frames[2 * packet][1]));
+    return std::abs(glm::dot(bindingPoint(spine, bindingRing) - bindingPoint(spine, float(start)),
+                             normal)) /
+           (paperLayers - 1);
+}
+
+bool sameFrames(const std::array<glm::mat4, 5> &a, const std::array<glm::mat4, 5> &b) {
+    for (size_t part = 0; part < a.size(); ++part)
+        for (int axis = 0; axis < 4; ++axis)
+            if (glm::any(glm::notEqual(a[part][axis], b[part][axis]))) return false;
+    return true;
 }
 
 struct PaperPacket {
@@ -247,14 +364,18 @@ void preserveLength(PaperPacket &packet, int layer, int node) {
     const float length = glm::length(edge);
     if (length < 0.0000001f) return;
     const glm::vec3 correction = edge * ((length - packet.spacing) / length);
-    if (node == 0) b -= correction;
-    else { a += correction * 0.5f; b -= correction * 0.5f; }
+    if (node == 0)
+        b -= correction;
+    else {
+        a += correction * 0.5f;
+        b -= correction * 0.5f;
+    }
 }
 
 void resistBending(PaperPacket &packet, int layer, int node) {
     const float movable = node > 1 ? 1.0f : 0.0f;
-    const glm::vec3 curvature = packet.point(layer, node - 1) -
-        2.0f * packet.point(layer, node) + packet.point(layer, node + 1);
+    const glm::vec3 curvature = packet.point(layer, node - 1) - 2.0f * packet.point(layer, node) +
+                                packet.point(layer, node + 1);
     const glm::vec3 correction = curvature * (0.8f / (movable + 5.0f));
     packet.point(layer, node - 1) -= movable * correction;
     packet.point(layer, node) += 2.0f * correction;
@@ -271,8 +392,10 @@ void separateLayers(PaperPacket &lower, int lowerLayer, PaperPacket &upper, int 
     for (int j = 1; j < paperNodes; ++j) {
         glm::vec3 &point = upper.point(upperLayer, j);
         const float x = glm::dot(point, along);
-        while (segment > 0 && x < coordinates[segment]) --segment;
-        while (segment < paperNodes - 2 && x > coordinates[segment + 1]) ++segment;
+        while (segment > 0 && x < coordinates[segment])
+            --segment;
+        while (segment < paperNodes - 2 && x > coordinates[segment + 1])
+            ++segment;
         const float left = coordinates[segment], right = coordinates[segment + 1];
         if (x < left || x > right || right - left < 0.0000001f) continue;
         glm::vec3 &a = lower.point(lowerLayer, segment);
@@ -283,8 +406,8 @@ void separateLayers(PaperPacket &lower, int lowerLayer, PaperPacket &upper, int 
             const float wa = !lowerFixed && segment > 0 ? 1.0f : 0.0f;
             const float wb = lowerFixed ? 0.0f : 1.0f;
             const float u = 1.0f - t;
-            const glm::vec3 correction = normal *
-                ((gap - separation) / (1.0f + wa * u * u + wb * t * t));
+            const glm::vec3 correction =
+                normal * ((gap - separation) / (1.0f + wa * u * u + wb * t * t));
             point += correction;
             a -= wa * u * correction;
             b -= wb * t * correction;
@@ -327,8 +450,8 @@ struct BookmarkContact {
 
     glm::mat4 transform() const {
         return glm::mat4(glm::vec4(along * (2.0f * halfWidth), 0),
-                         glm::vec4(normal * (2.0f * halfHeight), 0),
-                         glm::vec4(axis * length, 0), glm::vec4(center, 1));
+                         glm::vec4(normal * (2.0f * halfHeight), 0), glm::vec4(axis * length, 0),
+                         glm::vec4(center, 1));
     }
 };
 
@@ -342,13 +465,19 @@ BookmarkContact makeBookmark(const glm::vec3 &support, const glm::vec3 &along,
     const glm::vec3 axis = glm::normalize(glm::vec3(frames[0][2]));
     const float halfHeight = thickness * 0.15f * scale * glm::max(thicknessScale, 0.01f);
     return {support + normal * halfHeight + axis * ((back + front) * 0.5f),
-            along, normal, axis, thickness * 0.90f * scale, halfHeight, front - back};
+            along,
+            normal,
+            axis,
+            thickness * 0.90f * scale,
+            halfHeight,
+            front - back};
 }
 
 BookmarkContact restingBookmark(PaperPacket &lower, const std::array<glm::mat4, 5> &frames,
                                 float scale, float thicknessScale) {
     const glm::vec3 middle = lower.point(paperLayers - 1, (paperNodes - 1) / 2);
-    BookmarkContact bookmark = makeBookmark(middle, lower.along, lower.normal, frames, scale, thicknessScale);
+    BookmarkContact bookmark =
+        makeBookmark(middle, lower.along, lower.normal, frames, scale, thicknessScale);
     float height = 0.0f;
     for (int j = 0; j < paperNodes - 1; ++j) {
         const glm::vec3 a = lower.point(paperLayers - 1, j) - middle;
@@ -375,7 +504,8 @@ void supportOnBookmark(PaperPacket &upper, const BookmarkContact &bookmark, int 
                        bool inflateLayers = true) {
     glm::vec3 &a = upper.point(layer, node);
     glm::vec3 &b = upper.point(layer, node + 1);
-    const float padding = (inflateLayers ? (paperLayers - 1 - layer) * upper.layerGap : 0.0f) + 0.0007f;
+    const float padding =
+        (inflateLayers ? (paperLayers - 1 - layer) * upper.layerGap : 0.0f) + 0.0007f;
     const float halfWidth = bookmark.halfWidth + padding;
     const float halfHeight = bookmark.halfHeight + padding;
     const float ax = glm::dot(a - bookmark.center, bookmark.along);
@@ -402,10 +532,9 @@ void supportOnBookmark(PaperPacket &upper, const BookmarkContact &bookmark, int 
     b += t * correction;
 }
 
-void relaxPaper(std::array<PaperPacket, 2> &packets,
-                const std::array<glm::mat4, 5> &frames, int iterations,
-                const glm::mat4 *closingCover, bool bookmarkEnabled, float bookmarkScale,
-                float bookmarkThicknessScale) {
+void relaxPaper(std::array<PaperPacket, 2> &packets, const std::array<glm::mat4, 5> &frames,
+                int iterations, const glm::mat4 *closingCover, bool bookmarkEnabled,
+                float bookmarkScale, float bookmarkThicknessScale) {
     std::array<CoverContact, 2> covers;
     for (int p = 0; p < 2; ++p) {
         covers[p] = {glm::vec3(frames[2 * p][3]), packets[p].along, packets[p].normal,
@@ -413,7 +542,8 @@ void relaxPaper(std::array<PaperPacket, 2> &packets,
                      glm::length(glm::vec3(frames[2 * p][1])) * 0.5f};
     }
     const glm::vec3 depth = glm::normalize(glm::vec3(frames[0][2]));
-    const glm::vec3 gravity = glm::vec3(0, -9.81f, 0) - depth * glm::dot(depth, glm::vec3(0, -9.81f, 0));
+    const glm::vec3 gravity =
+        glm::vec3(0, -9.81f, 0) - depth * glm::dot(depth, glm::vec3(0, -9.81f, 0));
     constexpr float relaxationStep = 0.00125f;
     constexpr float sampleScale = 32.0f / (paperNodes - 1);
     constexpr float loadScale = sampleScale * sampleScale * sampleScale * sampleScale;
@@ -421,14 +551,19 @@ void relaxPaper(std::array<PaperPacket, 2> &packets,
     const float contactPadding = glm::length(glm::vec3(frames[3][0])) / 16.0f;
     for (int iteration = 0; iteration < iterations; ++iteration) {
         if (closingCover && bookmarkEnabled) {
-            const BookmarkContact contact = restingBookmark(packets[0], frames, bookmarkScale, bookmarkThicknessScale);
+            const BookmarkContact contact =
+                restingBookmark(packets[0], frames, bookmarkScale, bookmarkThicknessScale);
             const glm::vec3 inward = -glm::normalize(glm::vec3((*closingCover)[1]));
-            const float clearance = glm::dot(contact.center - glm::vec3((*closingCover)[3]), inward) -
+            const float clearance =
+                glm::dot(contact.center - glm::vec3((*closingCover)[3]), inward) -
                 glm::length(glm::vec3((*closingCover)[1])) * 0.5f;
-            const float required = contact.halfHeight + packets[1].layerGap * (paperLayers - 1) + 0.002f;
+            const float required =
+                contact.halfHeight + packets[1].layerGap * (paperLayers - 1) + 0.002f;
             const float vertical = -glm::dot(inward, contact.normal);
-            const float compression = vertical > 0.0001f ? glm::clamp((required - clearance) / vertical,
-                0.0f, packets[0].spacing * 0.5f) : 0.0f;
+            const float compression =
+                vertical > 0.0001f
+                    ? glm::clamp((required - clearance) / vertical, 0.0f, packets[0].spacing * 0.5f)
+                    : 0.0f;
             const float t = contact.contactBlend, u = 1.0f - t;
             const glm::vec3 contactMove = contact.normal * (compression / (u * u + t * t));
             if (contact.contactNode > 0)
@@ -437,15 +572,22 @@ void relaxPaper(std::array<PaperPacket, 2> &packets,
         }
         for (PaperPacket &packet : packets) {
             for (int layer = 0; layer < paperLayers; ++layer) {
-                for (int j = 1; j < paperNodes; ++j) packet.point(layer, j) += load;
-                for (int j = 1; j < paperNodes - 1; ++j) resistBending(packet, layer, j);
-                for (int j = paperNodes - 2; j > 0; --j) resistBending(packet, layer, j);
-                packet.point(layer, 1) = glm::mix(packet.point(layer, 1),
-                    packet.roots[layer] + packet.along * packet.spacing, 0.1f);
-                for (int j = 0; j < paperNodes - 1; ++j) preserveLength(packet, layer, j);
-                for (int j = paperNodes - 2; j >= 0; --j) preserveLength(packet, layer, j);
+                for (int j = 1; j < paperNodes; ++j)
+                    packet.point(layer, j) += load;
+                for (int j = 1; j < paperNodes - 1; ++j)
+                    resistBending(packet, layer, j);
+                for (int j = paperNodes - 2; j > 0; --j)
+                    resistBending(packet, layer, j);
+                packet.point(layer, 1) =
+                    glm::mix(packet.point(layer, 1),
+                             packet.roots[layer] + packet.along * packet.spacing, 0.1f);
+                for (int j = 0; j < paperNodes - 1; ++j)
+                    preserveLength(packet, layer, j);
+                for (int j = paperNodes - 2; j >= 0; --j)
+                    preserveLength(packet, layer, j);
                 for (int j = 1; j < paperNodes; ++j) {
-                    const float forward = glm::dot(packet.point(layer, j) - packet.point(layer, j - 1), packet.along);
+                    const float forward =
+                        glm::dot(packet.point(layer, j) - packet.point(layer, j - 1), packet.along);
                     if (forward >= packet.spacing * 0.1f) continue;
                     const glm::vec3 correction = packet.along * (packet.spacing * 0.1f - forward);
                     packet.point(layer, j) += correction * (j == 1 ? 1.0f : 0.5f);
@@ -453,14 +595,17 @@ void relaxPaper(std::array<PaperPacket, 2> &packets,
                 }
             }
             for (int layer = 1; layer < paperLayers; ++layer)
-                separateLayers(packet, layer - 1, packet, layer, packet.layerGap, packet.along, packet.normal);
+                separateLayers(packet, layer - 1, packet, layer, packet.layerGap, packet.along,
+                               packet.normal);
             for (int layer = paperLayers - 1; layer > 0; --layer)
-                separateLayers(packet, layer - 1, packet, layer, packet.layerGap, packet.along, packet.normal);
+                separateLayers(packet, layer - 1, packet, layer, packet.layerGap, packet.along,
+                               packet.normal);
         }
-        separateLayers(packets[0], paperLayers - 1, packets[1], paperLayers - 1,
-                       0.0f, packets[0].along, packets[0].normal);
+        separateLayers(packets[0], paperLayers - 1, packets[1], paperLayers - 1, 0.0f,
+                       packets[0].along, packets[0].normal);
         if (bookmarkEnabled) {
-            const BookmarkContact bookmark = restingBookmark(packets[0], frames, bookmarkScale, bookmarkThicknessScale);
+            const BookmarkContact bookmark =
+                restingBookmark(packets[0], frames, bookmarkScale, bookmarkThicknessScale);
             for (int layer = 0; layer < paperLayers; ++layer) {
                 for (int node = 0; node < paperNodes - 1; ++node)
                     supportOnBookmark(packets[1], bookmark, layer, node);
@@ -493,7 +638,8 @@ void relaxPaper(std::array<PaperPacket, 2> &packets,
 
 void correctBakedContacts(std::array<PaperPacket, 2> &packets,
                           const std::array<glm::mat4, 5> &frames, bool bookmarkEnabled,
-                          float bookmarkScale, float bookmarkThicknessScale, bool lowerFixed = false) {
+                          float bookmarkScale, float bookmarkThicknessScale,
+                          bool lowerFixed = false) {
     std::array<CoverContact, 2> covers;
     for (int p = 0; p < 2; ++p)
         covers[p] = {glm::vec3(frames[2 * p][3]), packets[p].along, packets[p].normal,
@@ -504,13 +650,14 @@ void correctBakedContacts(std::array<PaperPacket, 2> &packets,
         for (int p = lowerFixed ? 1 : 0; p < 2; ++p) {
             PaperPacket &packet = packets[p];
             for (int layer = 1; layer < paperLayers; ++layer)
-                separateLayers(packet, layer - 1, packet, layer, packet.layerGap,
-                               packet.along, packet.normal);
+                separateLayers(packet, layer - 1, packet, layer, packet.layerGap, packet.along,
+                               packet.normal);
         }
-        separateLayers(packets[0], paperLayers - 1, packets[1], paperLayers - 1,
-                       0.0f, packets[0].along, packets[0].normal, lowerFixed);
+        separateLayers(packets[0], paperLayers - 1, packets[1], paperLayers - 1, 0.0f,
+                       packets[0].along, packets[0].normal, lowerFixed);
         if (bookmarkEnabled) {
-            const BookmarkContact bookmark = restingBookmark(packets[0], frames, bookmarkScale, bookmarkThicknessScale);
+            const BookmarkContact bookmark =
+                restingBookmark(packets[0], frames, bookmarkScale, bookmarkThicknessScale);
             for (int layer = 0; layer < paperLayers; ++layer) {
                 for (int node = 0; node < paperNodes - 1; ++node)
                     supportOnBookmark(packets[1], bookmark, layer, node, !lowerFixed);
@@ -528,8 +675,7 @@ void correctBakedContacts(std::array<PaperPacket, 2> &packets,
                         const float x = glm::dot(offset, cover.along);
                         const float y = glm::dot(offset, cover.normal);
                         if (std::abs(x) <= cover.halfWidth + padding &&
-                            y < cover.halfThickness + 0.0008f &&
-                            y > -cover.halfThickness - padding)
+                            y < cover.halfThickness + 0.0008f && y > -cover.halfThickness - padding)
                             point += cover.normal * (cover.halfThickness + 0.0008f - y);
                     }
                 }
@@ -544,7 +690,7 @@ void correctBakedContacts(std::array<PaperPacket, 2> &packets,
 void makePageMesh(std::vector<float> &vertices, const PaperPacket &packet,
                   const CurvedVertices &spine, int firstRing, float lastRing,
                   const glm::vec3 &halfDepth) {
-    vertices.resize(PageVertices{}.size());
+    vertices.resize(pageFloatCount);
     for (int row = 0; row <= curveSegments; ++row) {
         const float t = static_cast<float>(row) / curveSegments;
         const float layer = t * (paperLayers - 1);
@@ -554,7 +700,8 @@ void makePageMesh(std::vector<float> &vertices, const PaperPacket &packet,
         const glm::vec3 correction = root - glm::mix(packet.roots[a], packet.roots[a + 1], blend);
         const auto sample = [&](int node) {
             return glm::mix((*packet.nodes)[a * paperNodes + node],
-                            (*packet.nodes)[(a + 1) * paperNodes + node], blend) + correction;
+                            (*packet.nodes)[(a + 1) * paperNodes + node], blend) +
+                   correction;
         };
         for (int j = 0; j < pageRingSize; ++j) {
             const bool front = j <= pageSteps;
@@ -562,17 +709,17 @@ void makePageMesh(std::vector<float> &vertices, const PaperPacket &packet,
             const float node = float(column * (paperNodes - 1)) / pageSteps;
             const int left = glm::min(static_cast<int>(node), paperNodes - 2);
             const glm::vec3 point = glm::mix(sample(left), sample(left + 1), node - left) +
-                (front ? -halfDepth : halfDepth);
+                                    (front ? -halfDepth : halfDepth);
             for (int axis = 0; axis < 3; ++axis)
                 vertices[3 * (row * pageRingSize + j) + axis] = point[axis];
         }
     }
 }
+
 template <typename Vertices>
-float meshHitFraction(const Vertices &vertices, const glm::vec3 &rayStart,
-                      const glm::vec3 &direction) {
+float meshHitFraction(const Vertices &vertices, const std::vector<unsigned int> &indices,
+                      const glm::vec3 &rayStart, const glm::vec3 &direction) {
     float nearest = std::numeric_limits<float>::infinity();
-    const auto &indices = vertices.size() == CurvedVertices{}.size() ? curveIndices : pageIndices;
     for (size_t i = 0; i < indices.size(); i += 3) {
         const glm::vec3 a = glm::make_vec3(vertices.data() + 3 * indices[i]);
         const glm::vec3 ab = glm::make_vec3(vertices.data() + 3 * indices[i + 1]) - a;
@@ -591,7 +738,8 @@ float meshHitFraction(const Vertices &vertices, const glm::vec3 &rayStart,
     return nearest;
 }
 
-float bookmarkHitFraction(const glm::mat4 &frame, const glm::vec3 &start, const glm::vec3 &direction) {
+float bookmarkHitFraction(const glm::mat4 &frame, const glm::vec3 &start,
+                          const glm::vec3 &direction) {
     float nearest = std::numeric_limits<float>::infinity();
     const auto parts = setSquareParts(frame);
     for (size_t arm = 0; arm < parts.size(); ++arm) {
@@ -615,8 +763,10 @@ float bookmarkHitFraction(const glm::mat4 &frame, const glm::vec3 &start, const 
         const float rate = glm::dot(glm::vec3(plane), ray);
         if (std::abs(rate) < 0.000001f) {
             if (distance > 0.0f) exit = -1.0f;
-        } else if (rate > 0.0f) exit = glm::min(exit, -distance / rate);
-        else enter = glm::max(enter, -distance / rate);
+        } else if (rate > 0.0f)
+            exit = glm::min(exit, -distance / rate);
+        else
+            enter = glm::max(enter, -distance / rate);
         if (enter <= exit) nearest = glm::min(nearest, enter);
     }
     return nearest;
@@ -632,18 +782,22 @@ Book::Book(const glm::vec3 &pos, const glm::vec3 &extent, bool withBookmark)
     const auto frames = parts(length, 0.0f);
     const auto spine = bendBlock(frames[1], length);
     const glm::vec3 normal = glm::normalize(glm::vec3(frames[0][1]));
-    const BookmarkContact bookmark = makeBookmark(
-        bindingPoint(spine, float(pageBindingRing())) + glm::vec3(frames[3][0]) * 0.5f,
-        glm::normalize(glm::vec3(frames[0][0])), normal, frames, bookmarkScale, bookmarkThicknessScale);
+    const BookmarkContact bookmark =
+        makeBookmark(bindingPoint(spine, float(pageBindingRing())) + glm::vec3(frames[3][0]) * 0.5f,
+                     glm::normalize(glm::vec3(frames[0][0])), normal, frames, bookmarkScale,
+                     bookmarkThicknessScale);
     bookmarkFrame = bookmark.transform();
-    bookmarkClearance = bookmark.halfHeight + std::abs(glm::dot(bindingPoint(spine, float(lastPageRing)) -
-        bindingPoint(spine, float(pageBindingRing())), normal)) + 0.002f;
+    bookmarkClearance = bookmark.halfHeight +
+                        std::abs(glm::dot(bindingPoint(spine, float(lastPageRing)) -
+                                              bindingPoint(spine, float(pageBindingRing())),
+                                          normal)) +
+                        0.002f;
     openingAngle = minimumClosingAngle();
 }
 
 bool Book::initialize() {
     if (vao) return true;
-    if (!loadPageTexture(L"SmallBookPage.png", pageTextures[0]) ||
+    if (!createLeatherTexture() || !loadPageTexture(L"SmallBookPage.png", pageTextures[0]) ||
         !loadPageTexture(L"BigBookPage.png", pageTextures[1])) {
         shutdown();
         return false;
@@ -656,23 +810,39 @@ bool Book::initialize() {
     glGenVertexArrays(1, &vao);
     glGenBuffers(1, &vbo);
     glGenBuffers(1, &ebo);
+    glGenBuffers(1, &materialVbo);
     glGenBuffers(1, &pageUvVbo);
-    if (!vao || !vbo || !ebo || !pageUvVbo) {
+    if (!vao || !vbo || !ebo || !materialVbo || !pageUvVbo) {
         shutdown();
         return false;
     }
     glBindVertexArray(vao);
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(cubeVertices) + sizeof(PageVertices), nullptr, GL_DYNAMIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(cubeVertices) + pageFloatCount * sizeof(float), nullptr,
+                 GL_DYNAMIC_DRAW);
     glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(cubeVertices), cubeVertices.data());
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
     std::vector<unsigned int> meshIndices(std::begin(indices), std::end(indices));
-    for (const unsigned int index : curveIndices) meshIndices.push_back(index + 8);
-    for (const unsigned int index : pageIndices) meshIndices.push_back(index + 8);
+    for (const unsigned int index : curveIndices)
+        meshIndices.push_back(index + 8);
+    for (const unsigned int index : pageIndices)
+        meshIndices.push_back(index + 8);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, meshIndices.size() * sizeof(unsigned int),
                  meshIndices.data(), GL_STATIC_DRAW);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), nullptr);
     glEnableVertexAttribArray(0);
+    std::vector<float> materialPositions(cubeVertices.begin(), cubeVertices.end());
+    for (int ring = 0; ring <= curveSegments; ++ring) {
+        for (int corner = 0; corner < 4; ++corner) {
+            materialPositions.push_back(corner == 1 || corner == 2 ? 0.5f : -0.5f);
+            materialPositions.push_back(float(ring) / curveSegments - 0.5f);
+            materialPositions.push_back(corner >= 2 ? 0.5f : -0.5f);
+        }
+    }
+    glBindBuffer(GL_ARRAY_BUFFER, materialVbo);
+    glBufferData(GL_ARRAY_BUFFER, materialPositions.size() * sizeof(float),
+                 materialPositions.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), nullptr);
     std::vector<float> pageUVs(8 * 2, 0.0f);
     for (int row = 0; row <= curveSegments; ++row) {
         for (int j = 0; j < pageRingSize; ++j) {
@@ -694,35 +864,42 @@ void Book::shutdown() {
     glDeleteTextures(static_cast<GLsizei>(pageTextures.size()), pageTextures.data());
     pageTextures.fill(0);
     if (pageUvVbo) glDeleteBuffers(1, &pageUvVbo);
+    if (leatherTexture) glDeleteTextures(1, &leatherTexture);
+    if (materialVbo) glDeleteBuffers(1, &materialVbo);
     if (ebo) glDeleteBuffers(1, &ebo);
     if (vbo) glDeleteBuffers(1, &vbo);
     if (vao) glDeleteVertexArrays(1, &vao);
     vao = vbo = ebo = 0;
+    materialVbo = leatherTexture = 0;
     pageUvVbo = 0;
 }
 
 float Book::pageBindingRing() const {
     if (equalPageThickness) return (firstPageRing + lastPageRing) * 0.5f;
     return glm::mix(float(firstPageRing), float(lastPageRing),
-        glm::clamp(lowerPageShare, 0.05f, 0.95f));
+                    glm::clamp(lowerPageShare, 0.05f, 0.95f));
 }
 
 bool Book::pagePosesMatch() const {
     if (pagePoses.front().offsets[0].empty() || bakedBindingRing != pageBindingRing() ||
         bakedFixedSpine != fixedSpine ||
         (bookmarkEnabled && (bakedBookmarkScale != bookmarkScale ||
-                             bakedBookmarkThicknessScale != bookmarkThicknessScale))) return false;
+                             bakedBookmarkThicknessScale != bookmarkThicknessScale)))
+        return false;
     float length = 0.0f;
     const auto frames = parts(length, 0.0f);
     for (size_t part = 0; part < frames.size(); ++part)
         for (int axis = 0; axis < 3; ++axis)
-            if (glm::any(glm::greaterThan(glm::abs(frames[part][axis] - bakedRestFrames[part][axis]),
-                                         glm::vec4(0.000001f)))) return false;
+            if (glm::any(
+                    glm::greaterThan(glm::abs(frames[part][axis] - bakedRestFrames[part][axis]),
+                                     glm::vec4(0.000001f))))
+                return false;
     return true;
 }
 
 bool Book::loadFixedPagePoses(float maximumAngle) {
-    static_assert(paperLayers == book_pose_data::layerCount && paperNodes == book_pose_data::nodeCount,
+    static_assert(paperLayers == book_pose_data::layerCount &&
+                      paperNodes == book_pose_data::nodeCount,
                   "Rebuild the stored page poses after changing the paper resolution.");
     if (rotation != glm::vec3(0.0f) || spineTilt != 0.0f) return false;
     for (const auto &preset : book_pose_data::presets) {
@@ -731,7 +908,9 @@ bool Book::loadFixedPagePoses(float maximumAngle) {
             spineHeight != preset.spineHeight || maximumAngle != preset.maximumAngle ||
             bookmarkEnabled != preset.bookmark || pageBindingRing() != preset.bindingRing ||
             (bookmarkEnabled && bookmarkScale != preset.bookmarkScale) ||
-            (bookmarkEnabled && !fixedSpine && bookmarkThicknessScale != preset.bookmarkThicknessScale)) continue;
+            (bookmarkEnabled && !fixedSpine &&
+             bookmarkThicknessScale != preset.bookmarkThicknessScale))
+            continue;
         maximumOpeningAngle = preset.maximumAngle;
         size_t offset = 0;
         for (size_t pose = 0; pose < pagePoses.size(); ++pose) {
@@ -757,14 +936,11 @@ void Book::prepareFixedPagePoses() {
     bakedFixedSpine = fixedSpine;
     bakedRestFrames = parts(length, 0.0f);
     const auto spine = bendBlock(bakedRestFrames[1], length);
-    for (int p = 0; p < 2; ++p) {
-        const int start = p == 0 ? firstPageRing : lastPageRing;
-        bakedLayerGaps[p] = std::abs(glm::dot(bindingPoint(spine, float(pageBindingRing())) -
-            bindingPoint(spine, float(start)), glm::normalize(glm::vec3(bakedRestFrames[2 * p][1])))) /
-            (paperLayers - 1);
-    }
+    for (int p = 0; p < 2; ++p)
+        bakedLayerGaps[p] = pageLayerGap(spine, bakedRestFrames, p, pageBindingRing());
     openingAngle = glm::clamp(openingAngle, pagePoses.front().angle, maximumOpeningAngle);
-    for (auto &nodes : pageNodes) nodes.clear();
+    for (auto &nodes : pageNodes)
+        nodes.clear();
     refreshBakedPages();
     if (fixedSpine && !open) {
         openingAngle = minimumClosingAngle();
@@ -790,12 +966,14 @@ void Book::useFixedPagePoses(float maximumAngle, float sag) {
         const auto frames = reference.parts(length, pose.angle);
         for (int p = 0; p < 2; ++p) {
             const glm::vec3 along = glm::normalize(glm::vec3(frames[3 + p][0]));
-            const glm::vec3 normal = glm::normalize(glm::vec3(frames[2 * p][1])) * (p == 0 ? 1.0f : -1.0f);
+            const glm::vec3 normal =
+                glm::normalize(glm::vec3(frames[2 * p][1])) * (p == 0 ? 1.0f : -1.0f);
             pose.offsets[p].reserve(paperLayers * paperNodes);
             for (int layer = 0; layer < paperLayers; ++layer) {
                 const glm::vec3 root = reference.pageNodes[p][layer * paperNodes];
                 for (int node = 0; node < paperNodes; ++node) {
-                    const glm::vec3 offset = reference.pageNodes[p][layer * paperNodes + node] - root;
+                    const glm::vec3 offset =
+                        reference.pageNodes[p][layer * paperNodes + node] - root;
                     pose.offsets[p].emplace_back(glm::dot(offset, along), glm::dot(offset, normal));
                 }
             }
@@ -804,7 +982,8 @@ void Book::useFixedPagePoses(float maximumAngle, float sag) {
     };
     pagePoses.back() = capture();
     reference.setOpen(false);
-    for (int frame = 0; frame < 240; ++frame) reference.update(1.0f / 60.0f);
+    for (int frame = 0; frame < 240; ++frame)
+        reference.update(1.0f / 60.0f);
     pagePoses.front() = capture();
     maximumOpeningAngle = glm::max(maximumAngle, pagePoses.front().angle + 0.001f);
     if (maximumOpeningAngle < 180.0f) {
@@ -815,19 +994,22 @@ void Book::useFixedPagePoses(float maximumAngle, float sag) {
             reference.update(1.0f / 60.0f);
         }
         pagePoses.back() = capture();
-        const float blend = (maximumOpeningAngle - previous.angle) /
-            (pagePoses.back().angle - previous.angle);
+        const float blend =
+            (maximumOpeningAngle - previous.angle) / (pagePoses.back().angle - previous.angle);
         for (int p = 0; p < 2; ++p)
             for (size_t i = 0; i < pagePoses.back().offsets[p].size(); ++i)
-                pagePoses.back().offsets[p][i] = glm::mix(previous.offsets[p][i], pagePoses.back().offsets[p][i], blend);
+                pagePoses.back().offsets[p][i] =
+                    glm::mix(previous.offsets[p][i], pagePoses.back().offsets[p][i], blend);
     }
     pagePoses.back().angle = maximumOpeningAngle;
     float length = 0.0f;
     const auto openFrames = parts(length, maximumOpeningAngle);
     const auto openSpine = bendBlock(openFrames[1], length);
     for (int p = 0; p < 2; ++p) {
-        const glm::vec3 normal = glm::normalize(glm::vec3(openFrames[2 * p][1])) * (p == 0 ? 1.0f : -1.0f);
-        const glm::vec3 root = bindingPoint(openSpine, float(p == 0 ? firstPageRing : lastPageRing));
+        const glm::vec3 normal =
+            glm::normalize(glm::vec3(openFrames[2 * p][1])) * (p == 0 ? 1.0f : -1.0f);
+        const glm::vec3 root =
+            bindingPoint(openSpine, float(p == 0 ? firstPageRing : lastPageRing));
         const float rootHeight = glm::dot(root - glm::vec3(openFrames[2 * p][3]), normal);
         const float contactHeight = glm::length(glm::vec3(openFrames[2 * p][1])) * 0.5f + 0.0008f;
         auto &offsets = pagePoses.back().offsets[p];
@@ -849,8 +1031,8 @@ std::array<std::vector<glm::vec2>, 2> Book::samplePagePose(float angle) const {
     for (int p = 0; p < 2; ++p) {
         offsets[p].resize(paperLayers * paperNodes);
         for (size_t i = 0; i < offsets[p].size(); ++i)
-            offsets[p][i] = glm::mix(a.offsets[p][i], b.offsets[p][i],
-                fixedSpine && p == 0 ? 0.0f : t);
+            offsets[p][i] =
+                glm::mix(a.offsets[p][i], b.offsets[p][i], fixedSpine && p == 0 ? 0.0f : t);
     }
     const float sag = dimensions.x * 0.76f * upperPageSag * t;
     for (int node = 1; node < paperNodes - 1; ++node) {
@@ -866,11 +1048,7 @@ std::array<std::vector<glm::vec2>, 2> Book::samplePagePose(float angle) const {
 void Book::refreshBakedPages() const {
     float length = 0.0f;
     const auto frames = parts(length, openingAngle);
-    bool changed = pageNodes[0].empty();
-    for (size_t part = 0; part < frames.size(); ++part)
-        for (int axis = 0; axis < 4; ++axis)
-            changed = changed || glm::any(glm::notEqual(frames[part][axis], pageFrames[part][axis]));
-    if (!changed) return;
+    if (!pageNodes[0].empty() && sameFrames(frames, pageFrames)) return;
     const auto spine = bendBlock(frames[1], length);
     const auto offsets = samplePagePose(openingAngle);
     std::array<PaperPacket, 2> packets;
@@ -883,28 +1061,33 @@ void Book::refreshBakedPages() const {
         packet.spacing = glm::length(glm::vec3(frames[3 + p][0])) / (paperNodes - 1);
         packet.layerGap = bakedLayerGaps[p];
         for (int layer = 0; layer < paperLayers; ++layer) {
-            packet.roots[layer] = bindingPoint(spine, glm::mix(float(p == 0 ? firstPageRing : lastPageRing),
-                float(pageBindingRing()), float(layer) / (paperLayers - 1)));
+            packet.roots[layer] = bindingPoint(
+                spine, glm::mix(float(p == 0 ? firstPageRing : lastPageRing),
+                                float(pageBindingRing()), float(layer) / (paperLayers - 1)));
             for (int node = 0; node < paperNodes; ++node) {
                 const int i = layer * paperNodes + node;
                 const glm::vec2 offset = offsets[p][i];
-                packet.point(layer, node) = packet.roots[layer] +
-                    packet.along * offset.x + packet.normal * offset.y;
+                packet.point(layer, node) =
+                    packet.roots[layer] + packet.along * offset.x + packet.normal * offset.y;
             }
             packet.point(layer, 0) = packet.roots[layer];
         }
     }
     if (fixedSpine) {
         if (bookmarkEnabled) {
-            const auto bookmark = restingBookmark(packets[0], frames, bookmarkScale, bookmarkThicknessScale);
+            const auto bookmark =
+                restingBookmark(packets[0], frames, bookmarkScale, bookmarkThicknessScale);
             bookmarkFrame = bookmark.transform();
-            bookmarkClearance = bookmark.halfHeight + packets[1].layerGap * (paperLayers - 1) + 0.002f;
+            bookmarkClearance =
+                bookmark.halfHeight + packets[1].layerGap * (paperLayers - 1) + 0.002f;
         }
         PaperPacket &upper = packets[1];
         const glm::vec3 center(frames[2][3]);
         const float surface = glm::length(glm::vec3(frames[2][1])) * 0.5f + 0.0008f;
-        const float blend = glm::smoothstep(minimumClosingAngle(), maximumOpeningAngle, openingAngle);
-        const float endGap = glm::dot(upper.point(0, paperNodes - 1) - center, upper.normal) - surface;
+        const float blend =
+            glm::smoothstep(minimumClosingAngle(), maximumOpeningAngle, openingAngle);
+        const float endGap =
+            glm::dot(upper.point(0, paperNodes - 1) - center, upper.normal) - surface;
         const glm::vec3 down = -glm::normalize(glm::vec3(frames[0][1]));
         const float tipDrop = upper.spacing * (paperNodes - 1) * 0.02f;
         for (int layer = 0; layer < paperLayers; ++layer) {
@@ -912,21 +1095,25 @@ void Book::refreshBakedPages() const {
             const float rootHeight = glm::dot(root - center, upper.normal);
             for (int node = 1; node < paperNodes; ++node) {
                 const float u = float(node) / (paperNodes - 1);
-                const glm::vec3 closed = root + upper.along * (upper.spacing * node) + upper.normal *
-                    ((surface + layer * upper.layerGap - rootHeight) * glm::smoothstep(0.0f, 0.18f, u)) +
+                const glm::vec3 closed =
+                    root + upper.along * (upper.spacing * node) +
+                    upper.normal * ((surface + layer * upper.layerGap - rootHeight) *
+                                    glm::smoothstep(0.0f, 0.18f, u)) +
                     down * (tipDrop * glm::smoothstep(0.78f, 1.0f, u));
-                const glm::vec3 curved = upper.point(layer, node) - upper.normal *
-                    (endGap * glm::smoothstep(0.35f, 1.0f, u));
+                const glm::vec3 curved = upper.point(layer, node) -
+                                         upper.normal * (endGap * glm::smoothstep(0.35f, 1.0f, u));
                 upper.point(layer, node) = glm::mix(closed, curved, blend);
             }
         }
     }
-    correctBakedContacts(packets, frames, bookmarkEnabled, bookmarkScale, bookmarkThicknessScale, fixedSpine);
+    correctBakedContacts(packets, frames, bookmarkEnabled, bookmarkScale, bookmarkThicknessScale,
+                         fixedSpine);
     for (int p = 0; p < 2; ++p)
         makePageMesh(pageMeshes[p], packets[p], spine, p == 0 ? firstPageRing : lastPageRing,
                      pageBindingRing(), glm::vec3(frames[3 + p][2]) * 0.5f);
     if (bookmarkEnabled) {
-        const BookmarkContact bookmark = restingBookmark(packets[0], frames, bookmarkScale, bookmarkThicknessScale);
+        const BookmarkContact bookmark =
+            restingBookmark(packets[0], frames, bookmarkScale, bookmarkThicknessScale);
         bookmarkFrame = bookmark.transform();
         bookmarkClearance = bookmark.halfHeight + packets[1].layerGap * (paperLayers - 1) + 0.002f;
     }
@@ -941,7 +1128,8 @@ void Book::setOpen(bool value, bool animate) {
     if (!open) refreshPages(0);
     openingAngle = open ? maximumOpeningAngle : minimumClosingAngle();
     requestedClosingAngle = openingAngle;
-    for (auto &nodes : pageNodes) nodes.clear();
+    for (auto &nodes : pageNodes)
+        nodes.clear();
     refreshPages(0);
     refreshPages(settlingPaperIterations);
 }
@@ -976,7 +1164,8 @@ float Book::minimumClosingAngle() const {
             height -= std::abs(glm::dot(glm::normalize(glm::vec3(bookmarkFrame[0])), inward)) *
                           (halfWidth + padding) +
                       std::abs(glm::dot(glm::normalize(glm::vec3(bookmarkFrame[1])), inward)) *
-                          (halfHeight + padding) + thickness + 0.0008f;
+                          (halfHeight + padding) +
+                      thickness + 0.0008f;
         }
         return height - glm::length(glm::vec3(frames[2][1])) * 0.5f;
     };
@@ -985,8 +1174,10 @@ float Book::minimumClosingAngle() const {
     float low = 0.0f, high = 90.0f;
     for (int i = 0; i < 12; ++i) {
         const float middle = (low + high) * 0.5f;
-        if (clearance(middle) < required) low = middle;
-        else high = middle;
+        if (clearance(middle) < required)
+            low = middle;
+        else
+            high = middle;
     }
     return high;
 }
@@ -1011,15 +1202,16 @@ std::array<glm::mat4, 5> Book::parts(float &spineLength, float angle) const {
     const glm::vec3 upperCoverAlignment(upperInnerX + coverWidth * 0.5f, 0, 0);
     const glm::vec4 closedHinge = closedCover * glm::vec4(upperInnerX, dimensions.y * 0.5f, 0, 1);
     const float bottomX = (glm::inverse(model) * closedHinge).x;
-    const glm::mat4 bottomCover = glm::translate(model, glm::vec3(bottomX + coverWidth * 0.5f, 0, 0));
-    const glm::mat4 spinePivot = glm::translate(bottomCover,
-        glm::vec3(-coverWidth * 0.5f, -dimensions.y * 0.5f, 0.0f));
+    const glm::mat4 bottomCover =
+        glm::translate(model, glm::vec3(bottomX + coverWidth * 0.5f, 0, 0));
+    const glm::mat4 spinePivot =
+        glm::translate(bottomCover, glm::vec3(-coverWidth * 0.5f, -dimensions.y * 0.5f, 0.0f));
     const glm::vec3 bottomEdge(spinePivot[3]);
     const glm::vec3 coverHinge(upperInnerX, dimensions.y * 0.5f, 0.0f);
     glm::mat4 coverHingeFrame = glm::translate(closedCover, coverHinge);
     if (!fixedSpine) {
-        const glm::mat4 tiltedSpinePivot = glm::rotate(
-            spinePivot, glm::radians(angle * 0.5f), glm::vec3(0, 0, 1));
+        const glm::mat4 tiltedSpinePivot =
+            glm::rotate(spinePivot, glm::radians(angle * 0.5f), glm::vec3(0, 0, 1));
         coverHingeFrame[3] = tiltedSpinePivot * glm::inverse(spinePivot) * coverHingeFrame[3];
     }
     const glm::mat4 openingFrame =
@@ -1028,22 +1220,22 @@ std::array<glm::mat4, 5> Book::parts(float &spineLength, float angle) const {
     const glm::vec3 topEdge(coverHingeFrame[3]);
     const glm::vec3 spineSpan = topEdge - bottomEdge;
     const float halfArcAngle = glm::radians(30.0f);
-    spineLength = glm::length(spineSpan) * curveSegments *
-        std::sin(halfArcAngle / curveSegments) / std::sin(halfArcAngle);
+    spineLength = glm::length(spineSpan) * curveSegments * std::sin(halfArcAngle / curveSegments) /
+                  std::sin(halfArcAngle);
     const glm::vec3 lengthAxis(model[2]);
     const glm::vec3 inward = glm::cross(spineSpan, lengthAxis);
     const float inwardLength = glm::length(inward);
     const glm::vec3 spineThickness = inwardLength > 0.000001f
-        ? inward * (dimensions.y / inwardLength) : glm::vec3(model[0]) * dimensions.y;
-    const glm::mat4 spine(glm::vec4(spineThickness, 0.0f),
-                         glm::vec4(spineSpan, 0.0f),
-                         glm::vec4(lengthAxis * coverDepth, 0.0f),
-                         glm::vec4((bottomEdge + topEdge + spineThickness) * 0.5f, 1.0f));
+                                         ? inward * (dimensions.y / inwardLength)
+                                         : glm::vec3(model[0]) * dimensions.y;
+    const glm::mat4 spine(glm::vec4(spineThickness, 0.0f), glm::vec4(spineSpan, 0.0f),
+                          glm::vec4(lengthAxis * coverDepth, 0.0f),
+                          glm::vec4((bottomEdge + topEdge + spineThickness) * 0.5f, 1.0f));
     const glm::vec3 pageDepth = lengthAxis * (dimensions.z * 0.92f);
     const float pageWidth = dimensions.x * 0.76f;
     const auto paperFrame = [&](const glm::vec3 &axis) {
-        return glm::mat4(glm::vec4(axis * pageWidth, 0), glm::vec4(0),
-                         glm::vec4(pageDepth, 0), glm::vec4(0, 0, 0, 1));
+        return glm::mat4(glm::vec4(axis * pageWidth, 0), glm::vec4(0), glm::vec4(pageDepth, 0),
+                         glm::vec4(0, 0, 0, 1));
     };
     return {glm::scale(bottomCover, coverSize), spine, glm::scale(movingCover, coverSize),
             paperFrame(glm::vec3(model[0])), paperFrame(glm::vec3(openingFrame[0]))};
@@ -1056,18 +1248,18 @@ void Book::refreshPages(int iterations) const {
     }
     float spineLength = 0.0f;
     const auto frames = parts(spineLength, openingAngle);
-    bool changed = pageNodes[0].empty();
-    for (size_t i = 0; i < frames.size(); ++i)
-        for (int j = 0; j < 4; ++j)
-            changed = changed || glm::any(glm::notEqual(frames[i][j], pageFrames[i][j]));
+    const bool changed = pageNodes[0].empty() || !sameFrames(frames, pageFrames);
     if (!changed && (iterations == 0 || remainingRelaxations == 0)) return;
     const auto spine = bendBlock(frames[1], spineLength);
     float closedLength = 0.0f;
     const auto closedFrames = parts(closedLength, 0.0f);
     const auto closedSpine = bendBlock(closedFrames[1], closedLength);
-    const bool initialize = pageNodes[0].empty() ||
-        std::abs(glm::length(glm::vec3(frames[3][0])) - glm::length(glm::vec3(pageFrames[3][0]))) > 0.000001f ||
-        std::abs(glm::length(glm::vec3(frames[1][1])) - glm::length(glm::vec3(pageFrames[1][1]))) > 0.000001f;
+    const bool initialize =
+        pageNodes[0].empty() ||
+        std::abs(glm::length(glm::vec3(frames[3][0])) - glm::length(glm::vec3(pageFrames[3][0]))) >
+            0.000001f ||
+        std::abs(glm::length(glm::vec3(frames[1][1])) - glm::length(glm::vec3(pageFrames[1][1]))) >
+            0.000001f;
     std::array<PaperPacket, 2> packets;
     for (int p = 0; p < 2; ++p) {
         PaperPacket &packet = packets[p];
@@ -1076,41 +1268,49 @@ void Book::refreshPages(int iterations) const {
         packet.normal = glm::normalize(glm::vec3(frames[2 * p][1])) * (p == 0 ? 1.0f : -1.0f);
         packet.spacing = glm::length(glm::vec3(frames[3 + p][0])) / (paperNodes - 1);
         const int start = p == 0 ? firstPageRing : lastPageRing;
-        packet.layerGap = std::abs(glm::dot(bindingPoint(closedSpine, float(pageBindingRing())) -
-            bindingPoint(closedSpine, float(start)), glm::normalize(glm::vec3(closedFrames[2 * p][1])))) /
-            (paperLayers - 1);
+        packet.layerGap = pageLayerGap(closedSpine, closedFrames, p, pageBindingRing());
         if (initialize) pageNodes[p].resize(paperLayers * paperNodes);
-        const glm::vec3 oldAlong = initialize ? packet.along : glm::normalize(glm::vec3(pageFrames[3 + p][0]));
-        const glm::vec3 oldNormal = initialize ? packet.normal :
-            glm::normalize(glm::vec3(pageFrames[2 * p][1])) * (p == 0 ? 1.0f : -1.0f);
+        const glm::vec3 oldAlong =
+            initialize ? packet.along : glm::normalize(glm::vec3(pageFrames[3 + p][0]));
+        const glm::vec3 oldNormal =
+            initialize ? packet.normal
+                       : glm::normalize(glm::vec3(pageFrames[2 * p][1])) * (p == 0 ? 1.0f : -1.0f);
         for (int layer = 0; layer < paperLayers; ++layer) {
-            packet.roots[layer] = bindingPoint(spine,
-                glm::mix(float(start), float(pageBindingRing()), float(layer) / (paperLayers - 1)));
+            packet.roots[layer] =
+                bindingPoint(spine, glm::mix(float(start), float(pageBindingRing()),
+                                             float(layer) / (paperLayers - 1)));
             const glm::vec3 oldRoot = initialize ? packet.roots[layer] : packet.point(layer, 0);
             for (int j = paperNodes - 1; j >= 0; --j) {
-                if (initialize) packet.point(layer, j) = packet.roots[layer] + packet.along * (packet.spacing * j);
+                if (initialize)
+                    packet.point(layer, j) =
+                        packet.roots[layer] + packet.along * (packet.spacing * j);
                 else if (changed) {
                     const glm::vec3 offset = packet.point(layer, j) - oldRoot;
                     packet.point(layer, j) = packet.roots[layer] +
-                        packet.along * glm::dot(offset, oldAlong) + packet.normal * glm::dot(offset, oldNormal);
+                                             packet.along * glm::dot(offset, oldAlong) +
+                                             packet.normal * glm::dot(offset, oldNormal);
                 }
             }
             packet.point(layer, 0) = packet.roots[layer];
         }
     }
     if (changed) remainingRelaxations = settlingPaperIterations;
-    const int count = initialize ? initialPaperIterations :
-        glm::min(remainingRelaxations, glm::max(iterations, changed ? paperIterationsPerFrame : 0));
+    const int count = initialize
+                          ? initialPaperIterations
+                          : glm::min(remainingRelaxations,
+                                     glm::max(iterations, changed ? paperIterationsPerFrame : 0));
     float requestedLength = 0.0f;
-    const glm::mat4 closingCover = closingContact ? parts(requestedLength, requestedClosingAngle)[2] : frames[2];
-    relaxPaper(packets, frames, count, closingContact ? &closingCover : nullptr,
-               bookmarkEnabled, bookmarkScale, bookmarkThicknessScale);
+    const glm::mat4 closingCover =
+        closingContact ? parts(requestedLength, requestedClosingAngle)[2] : frames[2];
+    relaxPaper(packets, frames, count, closingContact ? &closingCover : nullptr, bookmarkEnabled,
+               bookmarkScale, bookmarkThicknessScale);
     remainingRelaxations = glm::max(0, remainingRelaxations - count);
     for (int p = 0; p < 2; ++p)
         makePageMesh(pageMeshes[p], packets[p], spine, p == 0 ? firstPageRing : lastPageRing,
                      pageBindingRing(), glm::vec3(frames[3 + p][2]) * 0.5f);
     if (bookmarkEnabled) {
-        const BookmarkContact bookmark = restingBookmark(packets[0], frames, bookmarkScale, bookmarkThicknessScale);
+        const BookmarkContact bookmark =
+            restingBookmark(packets[0], frames, bookmarkScale, bookmarkThicknessScale);
         bookmarkFrame = bookmark.transform();
         bookmarkClearance = bookmark.halfHeight + packets[1].layerGap * (paperLayers - 1) + 0.002f;
     }
@@ -1137,7 +1337,8 @@ glm::mat4 Book::displayTransform() const {
     return mirror;
 }
 
-bool Book::hit(const glm::vec3 &inputRayStart, const glm::vec3 &inputRayEnd, float *distance) const {
+bool Book::hit(const glm::vec3 &inputRayStart, const glm::vec3 &inputRayEnd,
+               float *distance) const {
     const glm::mat4 inverseDisplay = glm::inverse(displayTransform());
     const glm::vec3 rayStart(inverseDisplay * glm::vec4(inputRayStart, 1.0f));
     const glm::vec3 rayEnd(inverseDisplay * glm::vec4(inputRayEnd, 1.0f));
@@ -1145,8 +1346,7 @@ bool Book::hit(const glm::vec3 &inputRayStart, const glm::vec3 &inputRayEnd, flo
     float nearest = std::numeric_limits<float>::infinity();
     float spineLength = 0.0f;
     const auto geometry = parts(spineLength, openingAngle);
-    for (size_t i = 0; i < geometry.size(); ++i) {
-        if (i == 1 || i >= 3) continue;
+    for (const size_t i : coverPartIndices) {
         const glm::mat4 &part = geometry[i];
         if (glm::determinant(part) == 0.0f) continue;
         const glm::mat4 inverse = glm::inverse(part);
@@ -1167,9 +1367,9 @@ bool Book::hit(const glm::vec3 &inputRayStart, const glm::vec3 &inputRayEnd, flo
     }
     const glm::vec3 direction = rayEnd - rayStart;
     const auto spine = bendBlock(geometry[1], spineLength);
-    nearest = glm::min(nearest, meshHitFraction(spine, rayStart, direction));
+    nearest = glm::min(nearest, meshHitFraction(spine, curveIndices, rayStart, direction));
     for (const auto &mesh : pageMeshes)
-        nearest = glm::min(nearest, meshHitFraction(mesh, rayStart, direction));
+        nearest = glm::min(nearest, meshHitFraction(mesh, pageIndices, rayStart, direction));
     if (bookmarkEnabled)
         nearest = glm::min(nearest, bookmarkHitFraction(bookmarkFrame, rayStart, direction));
     if (distance) *distance = std::isfinite(nearest) ? nearest * glm::length(direction) : nearest;
@@ -1202,20 +1402,39 @@ void Book::draw(ShaderProgram *shader) const {
     const auto geometry = parts(spineLength, openingAngle);
     const glm::mat4 display = displayTransform();
     const glm::vec3 paperColor(0.96f, 0.93f, 0.84f);
-    const GLuint pageTexture = pageImage == PageImage::SmallBook ? pageTextures[0] :
-        pageImage == PageImage::BigBook ? pageTextures[1] : 0;
+    const GLuint pageTexture = pageImage == PageImage::SmallBook ? pageTextures[0]
+                               : pageImage == PageImage::BigBook ? pageTextures[1]
+                                                                 : 0;
+    const GLint leather = glGetUniformLocation(shader->program, "uLeather");
+    const GLint materialSize = glGetUniformLocation(shader->program, "uMaterialSize");
+    const GLint patternOffsetUniform = glGetUniformLocation(shader->program, "uPatternOffset");
+    glUniform1i(glGetUniformLocation(shader->program, "uLeatherTexture"), 2);
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, leatherTexture);
+    glActiveTexture(GL_TEXTURE0);
+    glEnableVertexAttribArray(1);
+    const glm::vec2 patternOffset(dimensions.x * 0.73f, dimensions.z * 1.91f);
+    glUniform1i(leather, 1);
     shader->setSegColor(color);
-    for (size_t i = 0; i < geometry.size(); ++i) {
-        if (i == 1 || i >= 3) continue;
+    for (const size_t i : coverPartIndices) {
+        const glm::vec3 partSize(glm::length(glm::vec3(geometry[i][0])),
+                                 glm::length(glm::vec3(geometry[i][1])),
+                                 glm::length(glm::vec3(geometry[i][2])));
+        const glm::vec2 offset = patternOffset + float(i) * glm::vec2(0.19f, 0.31f);
+        glUniform3fv(materialSize, 1, glm::value_ptr(partSize));
+        glUniform2fv(patternOffsetUniform, 1, glm::value_ptr(offset));
         shader->setModelMat(display * geometry[i]);
         glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, nullptr);
     }
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
     shader->setModelMat(display);
     const auto drawCurve = [&](const auto &vertices, const glm::vec3 &material, int pageIndex) {
-        glBufferSubData(GL_ARRAY_BUFFER, 24 * sizeof(float), vertices.size() * sizeof(float), vertices.data());
+        glBufferSubData(GL_ARRAY_BUFFER, 24 * sizeof(float), vertices.size() * sizeof(float),
+                        vertices.data());
         shader->setSegColor(material);
-        const bool isSpine = vertices.size() == CurvedVertices{}.size();
+        const bool isSpine = pageIndex < 0;
+        glUniform1i(leather, isSpine ? 1 : 0);
+        if (!isSpine) glDisableVertexAttribArray(1);
         const size_t start = 36 + (isSpine ? 0 : curveIndices.size());
         constexpr size_t sideCount = curveSegments * pageRingSize * 6;
         constexpr size_t capCount = pageSteps * 6;
@@ -1244,7 +1463,12 @@ void Book::draw(ShaderProgram *shader) const {
         glUniform1i(pagePrint, 0);
         glDisableVertexAttribArray(2);
     };
-    drawCurve(bendBlock(geometry[1], spineLength), color, -1);
+    const auto spine = bendBlock(geometry[1], spineLength);
+    const glm::vec3 spineSize(glm::length(glm::vec3(geometry[1][0])), spineLength,
+                              glm::length(glm::vec3(geometry[1][2])));
+    glUniform3fv(materialSize, 1, glm::value_ptr(spineSize));
+    glUniform2fv(patternOffsetUniform, 1, glm::value_ptr(patternOffset));
+    drawCurve(spine, color, -1);
     drawCurve(pageMeshes[0], paperColor, 0);
     drawCurve(pageMeshes[1], paperColor, 1);
     if (bookmarkEnabled) {

@@ -20,6 +20,7 @@
 #include "CylinderDial.h"
 #include "book.h"
 #include "globe.h"
+#include "compass.h"
 #include "pipe_bundle.h"
 #include "background.h"
 #include "Gallery.h"
@@ -48,6 +49,7 @@ CylinderDial cylinderDial;
 Book closedBook;
 Book openBook;
 Globe terrestrialGlobe;
+Compass compass;
 PipeBundle pipes;
 Background background;
 Gallery gallery;
@@ -100,6 +102,8 @@ const float OPEN_BOOK_SCALE = 0.8f;
 const float TORQUETUM_BASE_ANGLE = 15.0f;
 const float TERRESTRIAL_GLOBE_TILT = -45.0f;
 const float TERRESTRIAL_GLOBE_LIFT = 0.735f;
+const float COMPASS_SIZE = 0.9f;
+const glm::vec3 COMPASS_ROTATION(-90.0f, 0.0f, -80.0f);
 const float SKULL_Z = 2.6f;
 float anamorphBlend = 1.0f;
 float pictureDepthBlend = 0.0f;
@@ -134,6 +138,7 @@ enum PickTarget {
 	PICK_OPEN_BOOK,
 	PICK_PIPES,
 	PICK_TERRESTRIAL_GLOBE,
+	PICK_COMPASS,
 	PICK_SKULL,
 	PICK_CAMERA,
 	PICK_COUNT
@@ -158,6 +163,7 @@ const ObjectInfo OBJECT_INFO[PICK_COUNT] = {
 	{ "찬송가집", "Hymnbook", "펼쳐진 루터파 찬송가집. 류트와 짝을 이루어 화합을 바라는 뜻으로 읽힌다." },
 	{ "플루트 케이스", "Case of Flutes", "여러 개의 플루트를 담는 케이스. 그림 속에서는 한 자리가 비어 있다." },
 	{ "지구의", "Terrestrial Globe", "아래 칸에 놓인 지구의. 댕트빌의 영지 폴리시가 표시되어 있다는 해석으로 유명하며, 땅 위의 세계를 나타낸다." },
+	{ "컴퍼스", "Pair of Compasses", "거리를 옮겨 재고 원을 그리는 기하학 도구. 아래 칸의 책과 악기들과 함께 학문과 교양을 상징한다." },
 	{ "해골", "Anamorphic Skull", "비스듬한 자리에서 보아야 제 모습이 드러나는 왜상 해골. 죽음을 기억하라(메멘토 모리)는 뜻을 담고 있다." },
 	{ "스탠딩 카메라", "Stand Camera", "장면을 정면에서 비추는 광원. 그림 속 그림자가 뒤로 뻗는 방향을 재현한다." },
 };
@@ -260,6 +266,8 @@ int main(int argc, char** argv)
 
 	Book::shutdown();
 	Globe::shutdown();
+	Compass::shutdown();
+	Lute::shutdown();
 	PipeBundle::shutdown();
 	Background::shutdown();
 	ImGui_ImplOpenGL3_Shutdown();
@@ -298,7 +306,7 @@ void init()
 	torq.modelTransform = glm::translate(glm::mat4(1.0f), carpet.surfacePoint(1.0f, 0.1f));
 	torq.baseAngle = TORQUETUM_BASE_ANGLE;
 
-	lute.init();
+	Lute::initialize();
 	lute.size = LUTE_SIZE;
 	lute.rotation = glm::vec3(-84.96f, -8.65f, 120.38f);
 	lute.position = table.shelfPoint(0.65f, -0.3f) + glm::vec3(0.0f, 0.7f * lute.size, 0.0f);
@@ -326,6 +334,10 @@ void init()
 	Globe::initialize();
 	terrestrialGlobe = Globe(table.shelfPoint(-0.95f, -0.2f) + glm::vec3(0.0f, TERRESTRIAL_GLOBE_LIFT, 0.0f));
 	terrestrialGlobe.rotation.z = TERRESTRIAL_GLOBE_TILT;
+
+	Compass::initialize();
+	compass = Compass(table.shelfPoint(-0.55f, 0.42f), COMPASS_SIZE);
+	compass.rotation = COMPASS_ROTATION;
 
 	PipeBundle::initialize();
 	pipes = PipeBundle(table.shelfPoint(1.3f, 0.3f));
@@ -384,6 +396,7 @@ void drawShadowCasters(ShaderProgram *shader)
 	glUseProgram(shader->program);
 	globe.draw(shader->program);
 	terrestrialGlobe.draw(shader);
+	compass.draw(shader);
 	table.draw(shader);
 	carpet.draw(shader);
 	quadrant.draw(shader->program);
@@ -400,6 +413,7 @@ void updateObjects(float dt)
 	closedBook.update(dt);
 	openBook.update(dt);
 	terrestrialGlobe.update(dt);
+	compass.update(dt);
 }
 
 void interact(PickTarget target)
@@ -412,6 +426,7 @@ void interact(PickTarget target)
 	case PICK_CLOSED_BOOK: closedBook.toggle(); break;
 	case PICK_OPEN_BOOK: openBook.toggle(); break;
 	case PICK_TERRESTRIAL_GLOBE: terrestrialGlobe.startSpin(); break;
+	case PICK_COMPASS: compass.startAnimation(); break;
 	default: break;
 	}
 }
@@ -426,6 +441,7 @@ const char *actionLabel(PickTarget target)
 	case PICK_CLOSED_BOOK:
 	case PICK_OPEN_BOOK: return "펼치기 / 덮기";
 	case PICK_TERRESTRIAL_GLOBE: return "돌리기";
+	case PICK_COMPASS: return "한 바퀴 돌리기";
 	default: return nullptr;
 	}
 }
@@ -464,6 +480,8 @@ PickTarget pickObject(const glm::mat4 &viewMat, const glm::mat4 &projMat, const 
 	globe.draw(pick->program);
 	mark(PICK_TERRESTRIAL_GLOBE);
 	terrestrialGlobe.draw(pick);
+	mark(PICK_COMPASS);
+	compass.draw(pick);
 	mark(PICK_TORQUETUM);
 	torq.draw(pick);
 	mark(PICK_LUTE);
@@ -511,6 +529,7 @@ void drawRoom(const glm::mat4 &viewMat, const glm::mat4 &projMat, const glm::vec
 	glUseProgram(shaders.celestialGlobe.program);
 	globe.draw(shaders.celestialGlobe.program);
 	terrestrialGlobe.draw(&shaders.terrestrialGlobe);
+	compass.draw(&shaders.compass);
 	table.draw(&shaders.table);
 	carpet.draw(&shaders.carpet);
 

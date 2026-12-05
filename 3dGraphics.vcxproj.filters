@@ -21,6 +21,12 @@
     <ClCompile Include="main.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="compass.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="globe.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="glad.c">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -94,9 +100,6 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="book.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="globe.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="pipe_bundle.cpp">
@@ -194,6 +197,9 @@
     <ClInclude Include="book.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="compass.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="globe.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -275,6 +281,12 @@
       <Filter>Shader Files</Filter>
     </None>
     <None Include="globe_mesh_fshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="compass_mesh_vshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="compass_mesh_fshader.glsl">
       <Filter>Shader Files</Filter>
     </None>
     <None Include="pipebundle_mesh_vshader.glsl">

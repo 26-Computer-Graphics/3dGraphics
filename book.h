@@ -32,7 +32,9 @@ public:
 
     static bool initialize();
     static void shutdown();
+
     void toggle() { setOpen(!open); }
+
     void setOpen(bool value, bool animate = true);
     void useFixedPagePoses(float maximumAngle = 90.0f, float sag = 0.0f);
     void update(float deltaTime);
@@ -46,6 +48,7 @@ private:
         float angle = 0.0f;
         std::array<std::vector<glm::vec2>, 2> offsets;
     };
+
     std::array<PagePose, 2> pagePoses;
     float maximumOpeningAngle = 180.0f;
     float upperPageSag = 0.0f;
