@@ -1,6 +1,7 @@
 #version 330
 
 layout (location = 0) in vec4 vPosition;
+layout (location = 1) in vec3 vMaterialPosition;
 layout (location = 2) in vec2 vPageUV;
 
 uniform mat4 model;
@@ -9,6 +10,7 @@ uniform mat4 projection;
 
 out vec3 fragPos;
 out vec2 pageUV;
+out vec3 materialPosition;
 
 uniform float flatten;
 uniform vec3 pictureEye;
@@ -41,6 +43,7 @@ void main()
 	vec4 worldPos = model * vPosition;
 	fragPos = worldPos.xyz;
 	pageUV = vPageUV;
+	materialPosition = vMaterialPosition;
 	vec3 F = pictureFlatten(worldPos.xyz);
 	gl_ClipDistance[0] = dot(clipPlane, vec4(worldPos.xyz, 1.0));
 	gl_Position = projection * view * vec4(F, 1.0) * pictureScale(worldPos.xyz, F);

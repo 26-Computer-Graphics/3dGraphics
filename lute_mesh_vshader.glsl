@@ -9,6 +9,7 @@ uniform mat4 projection;
 
 out vec3 fragPos;
 out vec3 fragNormal;
+out vec3 localPos;
 
 uniform float flatten;
 uniform vec3 pictureEye;
@@ -40,6 +41,7 @@ void main()
 {
 	vec4 worldPos = model * vec4(vPosition, 1.0);
 	fragPos = worldPos.xyz;
+	localPos = vPosition;
 	fragNormal = mat3(transpose(inverse(model))) * vNormal;
 	vec3 F = pictureFlatten(worldPos.xyz);
 	gl_ClipDistance[0] = dot(clipPlane, vec4(worldPos.xyz, 1.0));

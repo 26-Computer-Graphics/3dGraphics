@@ -9,7 +9,7 @@ void ShaderManager::load(ShaderProgram &shader, const char *vshader, const char 
 std::vector<ShaderProgram *> ShaderManager::litPrograms()
 {
     return { &torquetum, &lute, &celestialGlobe, &table, &carpet, &anamorph, &floor,
-             &quadrant, &polyhedralSundial, &cylinderDial, &book, &terrestrialGlobe, &pipeBundle, &background, &gallery };
+             &quadrant, &polyhedralSundial, &cylinderDial, &book, &terrestrialGlobe, &compass, &pipeBundle, &background, &gallery };
 }
 
 void ShaderManager::init()
@@ -27,6 +27,7 @@ void ShaderManager::init()
     load(cylinderDial, "celestialglobe_mesh_vshader.glsl", "celestialglobe_mesh_fshader.glsl");
     load(book, "book_mesh_vshader.glsl", "book_mesh_fshader.glsl");
     load(terrestrialGlobe, "globe_mesh_vshader.glsl", "globe_mesh_fshader.glsl");
+    load(compass, "compass_mesh_vshader.glsl", "compass_mesh_fshader.glsl");
     load(pipeBundle, "pipebundle_mesh_vshader.glsl", "pipebundle_mesh_fshader.glsl");
     load(background, "background_mesh_vshader.glsl", "background_mesh_fshader.glsl");
     load(gallery, "gallery_mesh_vshader.glsl", "gallery_mesh_fshader.glsl");

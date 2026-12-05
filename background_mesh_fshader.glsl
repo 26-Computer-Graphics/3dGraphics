@@ -198,7 +198,7 @@ void main()
 		vec2 p = q * (designHalfSize / floorPattern.z);
 		float edgeDistance = halfSize - max(abs(p.x),abs(p.y));
 		float aa = max(fwidth(edgeDistance),0.0002);
-		color = vec3(0.76,0.49,0.51);
+		color = vec3(0.86,0.66,0.65);
 		float outerFrame = 1.0 - smoothstep(outerWidth-aa,outerWidth+aa,edgeDistance);
 		vec2 rotated = vec2(p.x+p.y,p.y-p.x)*0.70710678;
 		float diamondHalfSize = (halfSize-outerWidth)*0.70710678-diamondHalfWidth;
@@ -256,7 +256,7 @@ void main()
 		float smallDistance = smallRadial-smallRadius;
 		float smallAA = max(fwidth(smallDistance),0.0002);
 		float smallFill = 1.0-smoothstep(-smallAA,smallAA,smallDistance);
-		color = mix(color,vec3(0.76,0.49,0.51),smallFill);
+		color = mix(color,vec3(0.86,0.66,0.65),smallFill);
 		color = mix(color,vec3(0.96,0.95,0.90),line(smallDistance,diamondHalfWidth));
 		float smallCircumference = 6.28318530718*smallRadius;
 		float smallCells = max(2.0,2.0*floor(smallCircumference/(2.0*cellLength)+0.5));
@@ -295,7 +295,7 @@ void main()
 		float patternAA = max(fwidth(patternEdge),0.0002);
 		color = mix(cosmatiBorder(q,floorPattern.z),color,smoothstep(-patternAA,patternAA,patternEdge));
 		float mottling = texture(floorTexture,texCoord).r-floorTextureMean;
-		color *= 1.0+0.65*mottling;
+		color *= clamp(1.0+2.4*mottling,0.78,1.18);
 	} else color = vec3(0.30,0.28,0.23);
 
 	vec3 N = normalize(fragNormal);

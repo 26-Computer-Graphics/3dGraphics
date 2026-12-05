@@ -19,6 +19,7 @@ public:
     ShaderProgram cylinderDial;
     ShaderProgram book;
     ShaderProgram terrestrialGlobe;
+    ShaderProgram compass;
     ShaderProgram pipeBundle;
     ShaderProgram background;
     ShaderProgram gallery;

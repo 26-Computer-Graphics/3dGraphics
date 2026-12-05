@@ -1,4 +1,5 @@
 #include "compass.h"
+#include "ShaderProgram.h"
 
 #include <glad/glad.h>
 #include <glm/gtc/matrix_transform.hpp>
@@ -14,8 +15,7 @@
 #include <vector>
 
 namespace {
-GLuint program = 0, vao = 0, vbo = 0;
-GLint mvpLocation = -1, modelLocation = -1, colorLocation = -1, cameraLocation = -1;
+GLuint vao = 0, vbo = 0;
 constexpr float pi = 3.14159265359f;
 constexpr float jointHeight = 0.44f, legLength = 1.0f, legOffset = 0.007f;
 constexpr double riseDuration = 0.7, spinDuration = 1.6, lowerDuration = 0.7;
@@ -188,102 +188,12 @@ Mesh taperedBar(std::vector<Vertex> &vertices, float start, float end, float sta
     return mesh;
 }
 
-GLuint compileShader(GLenum type, const char *source) {
-    const GLuint shader = glCreateShader(type);
-    if (!shader) return 0;
-    glShaderSource(shader, 1, &source, nullptr);
-    glCompileShader(shader);
-    GLint ok = GL_FALSE;
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
-    if (!ok) {
-        char log[2048] = {};
-        glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
-        std::cerr << "Compass shader error: " << log << '\n';
-        glDeleteShader(shader);
-        return 0;
-    }
-    return shader;
-}
 }
 
 Compass::Compass(const glm::vec3 &pos, float scale) : position(pos), size(scale) {}
 
 bool Compass::initialize() {
-    if (program) return true;
-    const char *vertexSource = R"(
-        #version 330 core
-        layout(location = 0) in vec3 aPosition;
-        layout(location = 1) in vec3 aNormal;
-        layout(location = 2) in float aShade;
-        uniform mat4 uMVP;
-        uniform mat4 uModel;
-        out vec3 vPosition;
-        out vec3 vNormal;
-        out float vShade;
-
-        void main() {
-            vPosition = vec3(uModel * vec4(aPosition, 1.0));
-            vNormal = transpose(inverse(mat3(uModel))) * aNormal;
-            vShade = aShade;
-            gl_Position = uMVP * vec4(aPosition, 1.0);
-        }
-    )";
-    const char *fragmentSource = R"(
-        #version 330 core
-        in vec3 vPosition;
-        in vec3 vNormal;
-        in float vShade;
-        uniform vec3 uColor;
-        uniform vec3 uCameraPosition;
-        out vec4 FragColor;
-
-        void main() {
-            vec3 normal = normalize(vNormal);
-            vec3 light = normalize(vec3(-0.45, 0.8, 0.7));
-            vec3 toCamera = uCameraPosition - vPosition;
-            vec3 view = toCamera / max(length(toCamera), 0.0001);
-            vec3 halfVector = light + view;
-            halfVector /= max(length(halfVector), 0.0001);
-            float diffuse = max(dot(normal, light), 0.0);
-            float nDotH = max(dot(normal, halfVector), 0.0);
-            float shine = 0.95 * pow(nDotH, 80.0) + 0.32 * pow(nDotH, 12.0);
-            shine *= step(0.0001, dot(normal, view)) * diffuse;
-            vec3 metal = mix(uColor, vec3(1.0), 0.55);
-            FragColor = vec4((uColor * (0.34 + 0.58 * diffuse) + metal * shine) * vShade, 1.0);
-        }
-    )";
-    const GLuint vertex = compileShader(GL_VERTEX_SHADER, vertexSource);
-    const GLuint fragment = compileShader(GL_FRAGMENT_SHADER, fragmentSource);
-    if (!vertex || !fragment) {
-        if (vertex) glDeleteShader(vertex);
-        if (fragment) glDeleteShader(fragment);
-        return false;
-    }
-    program = glCreateProgram();
-    if (!program) {
-        glDeleteShader(vertex);
-        glDeleteShader(fragment);
-        return false;
-    }
-    glAttachShader(program, vertex);
-    glAttachShader(program, fragment);
-    glLinkProgram(program);
-    glDeleteShader(vertex);
-    glDeleteShader(fragment);
-    GLint linked = GL_FALSE;
-    glGetProgramiv(program, GL_LINK_STATUS, &linked);
-    if (!linked) {
-        char log[2048] = {};
-        glGetProgramInfoLog(program, sizeof(log), nullptr, log);
-        std::cerr << "Compass link error: " << log << '\n';
-        shutdown();
-        return false;
-    }
-    mvpLocation = glGetUniformLocation(program, "uMVP");
-    modelLocation = glGetUniformLocation(program, "uModel");
-    colorLocation = glGetUniformLocation(program, "uColor");
-    cameraLocation = glGetUniformLocation(program, "uCameraPosition");
-
+    if (vao) return true;
     std::vector<Vertex> vertices;
     cylinder = lathe(
         vertices,
@@ -326,9 +236,7 @@ bool Compass::initialize() {
 void Compass::shutdown() {
     if (vbo) glDeleteBuffers(1, &vbo);
     if (vao) glDeleteVertexArrays(1, &vao);
-    if (program) glDeleteProgram(program);
-    program = vao = vbo = 0;
-    mvpLocation = modelLocation = colorLocation = cameraLocation = -1;
+    vao = vbo = 0;
     pickingVertices.clear();
 }
 
@@ -433,24 +341,18 @@ bool Compass::handleClick(const glm::vec3 &rayStart, const glm::vec3 &rayEnd) {
     return true;
 }
 
-void Compass::draw(const glm::mat4 &viewProjection, const glm::vec3 &cameraPosition) const {
-    if (!program) return;
-    GLint previousProgram = 0, previousVao = 0;
-    glGetIntegerv(GL_CURRENT_PROGRAM, &previousProgram);
+void Compass::draw(ShaderProgram *shader) const {
+    if (!vao) return;
+    GLint previousVao = 0;
     glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &previousVao);
-    glUseProgram(program);
+    glUseProgram(shader->program);
+    shader->setMaterial(0.95f, 80.0f, true);
     glBindVertexArray(vao);
-    glUniform3fv(cameraLocation, 1, glm::value_ptr(cameraPosition));
-
     const glm::mat4 model = modelMatrix();
     for (const Part &part : parts(*this)) {
-        const glm::mat4 partModel = model * part.model;
-        const glm::mat4 mvp = viewProjection * partModel;
-        glUniformMatrix4fv(mvpLocation, 1, GL_FALSE, glm::value_ptr(mvp));
-        glUniformMatrix4fv(modelLocation, 1, GL_FALSE, glm::value_ptr(partModel));
-        glUniform3fv(colorLocation, 1, glm::value_ptr(part.color));
+        shader->setModelMat(model * part.model);
+        shader->setSegColor(part.color);
         glDrawArrays(GL_TRIANGLES, part.mesh.first, part.mesh.count);
     }
     glBindVertexArray(static_cast<GLuint>(previousVao));
-    glUseProgram(static_cast<GLuint>(previousProgram));
 }

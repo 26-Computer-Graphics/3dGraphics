@@ -101,9 +101,12 @@ const float LUTE_SIZE = 0.7f;
 const float OPEN_BOOK_SCALE = 0.8f;
 const float TORQUETUM_BASE_ANGLE = 15.0f;
 const float TERRESTRIAL_GLOBE_TILT = -45.0f;
-const float TERRESTRIAL_GLOBE_LIFT = 0.735f;
+const float TERRESTRIAL_GLOBE_SCALE = 0.7f;
+const float TERRESTRIAL_GLOBE_LIFT = 0.735f * TERRESTRIAL_GLOBE_SCALE;
+const float CELESTIAL_GLOBE_SCALE = 0.45f * 1.3f * 1.2f;
+const float GLOBE_HAND_SPEED = 60.0f;
 const float COMPASS_SIZE = 0.9f;
-const glm::vec3 COMPASS_ROTATION(-90.0f, 0.0f, -80.0f);
+const glm::vec3 COMPASS_ROTATION(-90.0f, 0.0f, 10.0f);
 const float SKULL_Z = 2.6f;
 float anamorphBlend = 1.0f;
 float pictureDepthBlend = 0.0f;
@@ -289,7 +292,7 @@ void init()
 	carpet.modelTransform = glm::translate(glm::mat4(1.0f), table.topPoint(0.0f, 0.0f));
 
 	globe.init();
-	globe.setTransform(carpet.surfacePoint(-1.15f, 0.17f) + glm::vec3(0.0f, 0.86f * 0.45f, 0.0f), 0.45f);
+	globe.setTransform(carpet.surfacePoint(-1.15f, 0.17f) + glm::vec3(0.0f, 0.86f * CELESTIAL_GLOBE_SCALE, 0.0f), CELESTIAL_GLOBE_SCALE);
 
 	cylinderDial.init();
 	cylinderDial.setTransform(carpet.surfacePoint(-0.55f, 0.38f), 1.0f, 0.0f);
@@ -312,7 +315,7 @@ void init()
 	lute.position = table.shelfPoint(0.65f, -0.3f) + glm::vec3(0.0f, 0.7f * lute.size, 0.0f);
 
 	Book::initialize();
-	closedBook = Book(table.shelfPoint(-1.2f, 0.2f));
+	closedBook = Book(table.shelfPoint(-1.0f, 0.25f));
 	closedBook.rotation = glm::vec3(0.0f, 12.0f, 0.0f);
 	closedBook.pageImage = Book::PageImage::SmallBook;
 	closedBook.bookmarkScale = 1.5f;
@@ -320,7 +323,7 @@ void init()
 	closedBook.lowerPageShare = 0.86296076f;
 	closedBook.fixedSpine = true;
 	closedBook.useFixedPagePoses(90.0f, 0.16f);
-	openBook = Book(table.shelfPoint(0.3f, 0.304f), glm::vec3(0.62f, 0.012f, 0.84f) * OPEN_BOOK_SCALE, false);
+	openBook = Book(table.shelfPoint(0.55f, 0.304f), glm::vec3(0.62f, 0.012f, 0.84f) * OPEN_BOOK_SCALE, false);
 	openBook.coverScale = glm::vec2(0.78f, 0.94f);
 	openBook.spineHeight = 0.1f * OPEN_BOOK_SCALE;
 	openBook.rotation = glm::vec3(0.0f, -6.0f, 0.0f);
@@ -332,11 +335,12 @@ void init()
 	openBook.setOpen(true, false);
 
 	Globe::initialize();
-	terrestrialGlobe = Globe(table.shelfPoint(-0.95f, -0.2f) + glm::vec3(0.0f, TERRESTRIAL_GLOBE_LIFT, 0.0f));
+	terrestrialGlobe = Globe(table.shelfPoint(-0.95f, -0.45f) + glm::vec3(0.0f, TERRESTRIAL_GLOBE_LIFT, 0.0f));
 	terrestrialGlobe.rotation.z = TERRESTRIAL_GLOBE_TILT;
+	terrestrialGlobe.radius *= TERRESTRIAL_GLOBE_SCALE;
 
 	Compass::initialize();
-	compass = Compass(table.shelfPoint(-0.55f, 0.42f), COMPASS_SIZE);
+	compass = Compass(table.shelfPoint(-0.3f, 0.12f), COMPASS_SIZE);
 	compass.rotation = COMPASS_ROTATION;
 
 	PipeBundle::initialize();
@@ -414,12 +418,12 @@ void updateObjects(float dt)
 	openBook.update(dt);
 	terrestrialGlobe.update(dt);
 	compass.update(dt);
+	torq.update(dt);
 }
 
 void interact(PickTarget target)
 {
 	switch (target) {
-	case PICK_GLOBE: globe.setAutoSpin(!globe.autoSpin()); break;
 	case PICK_CYLINDER_DIAL: cylinderDial.turnNext(); break;
 	case PICK_QUADRANT: quadrant.setPendulumEnabled(!quadrant.pendulumEnabled()); break;
 	case PICK_SUNDIAL: polySundial.turnNext(); break;
@@ -427,6 +431,7 @@ void interact(PickTarget target)
 	case PICK_OPEN_BOOK: openBook.toggle(); break;
 	case PICK_TERRESTRIAL_GLOBE: terrestrialGlobe.startSpin(); break;
 	case PICK_COMPASS: compass.startAnimation(); break;
+	case PICK_TORQUETUM: torq.toggleSpin(); break;
 	default: break;
 	}
 }
@@ -434,7 +439,6 @@ void interact(PickTarget target)
 const char *actionLabel(PickTarget target)
 {
 	switch (target) {
-	case PICK_GLOBE: return globe.autoSpin() ? "회전 멈추기" : "회전시키기";
 	case PICK_CYLINDER_DIAL: return "바늘 돌리기";
 	case PICK_QUADRANT: return quadrant.pendulumEnabled() ? "추 멈추기" : "추 흔들기";
 	case PICK_SUNDIAL: return "다음 면으로 돌리기";
@@ -442,6 +446,7 @@ const char *actionLabel(PickTarget target)
 	case PICK_OPEN_BOOK: return "펼치기 / 덮기";
 	case PICK_TERRESTRIAL_GLOBE: return "돌리기";
 	case PICK_COMPASS: return "한 바퀴 돌리기";
+	case PICK_TORQUETUM: return torq.isSpinning() ? "윗부분 멈추기" : "윗부분 돌리기";
 	default: return nullptr;
 	}
 }
@@ -757,6 +762,11 @@ void processInput(GLFWwindow* window, float dt)
 	float fromCenter = std::remainder(anamorphOffset() - zoneCenter, 360.0f);
 	float outside = std::fabs(fromCenter) - zoneHalf;
 	anamorphBlend = 1.0f - glm::smoothstep(-ANAMORPH_FADE_IN, ANAMORPH_FADE_OUT, outside);
+
+	if (hoveredObject == PICK_GLOBE) {
+		if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS) globe.spin(-GLOBE_HAND_SPEED * dt);
+		if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS) globe.spin(GLOBE_HAND_SPEED * dt);
+	}
 }
 
 void keyboard_callback(GLFWwindow* window, int key, int scancode, int action, int mods)
@@ -765,6 +775,8 @@ void keyboard_callback(GLFWwindow* window, int key, int scancode, int action, in
 
 	if (key == GLFW_KEY_ESCAPE)
 		glfwSetWindowShouldClose(window, true);
+	if (key == GLFW_KEY_F && hoveredObject == PICK_GLOBE)
+		globe.setAutoSpin(!globe.autoSpin());
 }
 
 void cursor_position_callback(GLFWwindow* window, double xpos, double ypos)
@@ -856,7 +868,11 @@ void drawUI()
 		ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 0.85f);
 		ImGui::TextWrapped("%s", info.description);
 		ImGui::PopFont();
-		if (const char *action = actionLabel(hoveredObject)) {
+		if (hoveredObject == PICK_GLOBE) {
+			ImGui::Spacing();
+			ImGui::TextColored(UI_ACTION_COLOR, "[F]  %s", globe.autoSpin() ? "자동 회전 멈추기" : "자동 회전 시키기");
+			ImGui::TextColored(UI_ACTION_COLOR, "[좌/우 클릭 유지]  손으로 돌리기");
+		} else if (const char *action = actionLabel(hoveredObject)) {
 			ImGui::Spacing();
 			ImGui::TextColored(UI_ACTION_COLOR, "[클릭]  %s", action);
 		}

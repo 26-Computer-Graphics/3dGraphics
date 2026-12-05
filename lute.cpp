@@ -1,4 +1,5 @@
 #include "lute.h"
+#include "ShaderProgram.h"
 
 #include <glad/glad.h>
 #include <glm/gtc/matrix_transform.hpp>
@@ -36,152 +37,6 @@ const glm::vec3 shaftColor(0.48f, 0.32f, 0.095f);
 const glm::vec3 stringColor(0.94f, 0.92f, 0.86f);
 constexpr float stringOpacity = 0.45f;
 enum class WoodPart { None, Neck, NeckJoint, RightCheek, LeftCheek, PegboxPlate };
-
-GLuint compileShader(GLenum type, const char *source) {
-    GLuint shader = glCreateShader(type);
-    glShaderSource(shader, 1, &source, nullptr);
-    glCompileShader(shader);
-    GLint ok = GL_FALSE;
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
-    if (!ok) {
-        char log[2048] = {};
-        glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
-        std::cerr << "Shader error: " << log << '\n';
-        glDeleteShader(shader);
-        return 0;
-    }
-    return shader;
-}
-
-GLuint createProgram() {
-    const char *vertexSource = R"(
-        #version 330 core
-        layout(location = 0) in vec3 aPos;
-        layout(location = 1) in vec3 aNormal;
-        uniform mat4 uMVP;
-        uniform mat4 uModel;
-        uniform mat3 uNormalMatrix;
-        out vec3 vPosition;
-        out vec3 vWorldPosition;
-        out vec3 vNormal;
-
-        void main() {
-            vPosition = aPos;
-            vWorldPosition = vec3(uModel * vec4(aPos, 1.0));
-            vNormal = uNormalMatrix * aNormal;
-            gl_Position = uMVP * vec4(aPos, 1.0);
-        }
-    )";
-    const char *fragmentSource = R"(
-        #version 330 core
-        uniform vec3 uColor;
-        uniform float uOpacity;
-        uniform bool uRelief;
-        uniform vec3 uCameraPosition;
-        uniform float uSpecularStrength;
-        uniform float uShininess;
-        uniform bool uMetallic;
-        uniform int uWoodPart;
-        uniform vec2 uPegboxProfile;
-        in vec3 vPosition;
-        in vec3 vWorldPosition;
-        in vec3 vNormal;
-        out vec4 FragColor;
-
-        float specularHighlight(vec3 normal, vec3 viewDirection, vec3 lightDirection) {
-            vec3 halfVector = lightDirection + viewDirection;
-            halfVector /= max(length(halfVector), 0.0001);
-            float nDotL = max(dot(normal, lightDirection), 0.0);
-            float nDotV = max(dot(normal, viewDirection), 0.0);
-            return pow(max(dot(normal, halfVector), 0.0), uShininess) * nDotL * step(0.0001, nDotV);
-        }
-
-        float woodOcclusion() {
-            if (uWoodPart == 1) {
-                float base = 1.0 - smoothstep(-0.5, -0.40, vPosition.y);
-                float top = smoothstep(0.42, 0.5, vPosition.y);
-                return 1.0 - 0.10 * base - 0.07 * top;
-            }
-            if (uWoodPart == 2) {
-                float joint = 1.0 - smoothstep(0.0, 0.14, 0.5 - abs(vPosition.y));
-                return 1.0 - 0.08 * joint;
-            }
-            if (uWoodPart == 3 || uWoodPart == 4) {
-                float inside = (uWoodPart == 3 ? -1.0 : 1.0) * vPosition.x;
-                float innerFace = smoothstep(0.40, 0.49, inside);
-                float base = 1.0 - smoothstep(-0.5, -0.20, vPosition.y);
-                float root = smoothstep(0.37, 0.5, vPosition.z);
-                return 1.0 - 0.16 * innerFace * base - 0.08 * root;
-            }
-            if (uWoodPart == 5) {
-                float halfWidth = uPegboxProfile.x + vPosition.z * uPegboxProfile.y;
-                float edge = 1.0 - smoothstep(0.0, 0.018, halfWidth - abs(vPosition.x));
-                float innerFace = smoothstep(0.004, 0.010, vPosition.y);
-                float root = 1.0 - smoothstep(0.0, 0.045, -vPosition.z);
-                return 1.0 - 0.18 * edge * innerFace - 0.08 * root;
-            }
-            return 1.0;
-        }
-
-        void main() {
-            if (uOpacity < 1.0 && !gl_FrontFacing) discard;
-            float shade = 1.0;
-            if (uRelief) {
-                vec3 normal = normalize(cross(dFdx(vPosition), dFdy(vPosition)));
-                shade = 0.72 + 0.28 * abs(dot(normal, normalize(vec3(1.0, 0.7, 1.0))));
-            }
-            vec3 color = uColor * shade;
-            if (uWoodPart != 0) {
-                vec3 normal = cross(dFdx(vWorldPosition), dFdy(vWorldPosition));
-                normal /= max(length(normal), 0.00000001);
-                if (dot(normal, uCameraPosition - vWorldPosition) < 0.0) normal = -normal;
-                vec3 lightDirection = normalize(vec3(-0.45, 0.8, -0.7));
-                float diffuse = max(dot(normal, lightDirection), 0.0);
-                color *= (0.64 + 0.36 * diffuse) * woodOcclusion();
-            } else if (uSpecularStrength > 0.0) {
-                vec3 normal = normalize(vNormal);
-                vec3 lightDirection = normalize(vec3(-0.45, 0.8, -0.7));
-                vec3 toCamera = uCameraPosition - vWorldPosition;
-                vec3 viewDirection = toCamera / max(length(toCamera), 0.0001);
-                float nDotL = max(dot(normal, lightDirection), 0.0);
-                float specular = specularHighlight(normal, viewDirection, lightDirection);
-                specular +=
-                    0.8 * specularHighlight(normal, viewDirection, normalize(vec3(-0.6, -0.9, 1.0)));
-                color *= uMetallic ? 0.38 + 0.32 * nDotL : 0.72 + 0.28 * nDotL;
-                vec3 reflectionColor = uMetallic
-                                           ? uColor / max(max(uColor.r, max(uColor.g, uColor.b)), 0.0001)
-                                           : vec3(1.0, 0.98, 0.94);
-                color += reflectionColor * uSpecularStrength * specular;
-            }
-            FragColor = vec4(color, uOpacity);
-        }
-    )";
-    GLuint vertex = compileShader(GL_VERTEX_SHADER, vertexSource);
-    GLuint fragment = compileShader(GL_FRAGMENT_SHADER, fragmentSource);
-    if (!vertex || !fragment) {
-        if (vertex) glDeleteShader(vertex);
-        if (fragment) glDeleteShader(fragment);
-        return 0;
-    }
-    GLuint shaderProgram = glCreateProgram();
-    glAttachShader(shaderProgram, vertex);
-    glAttachShader(shaderProgram, fragment);
-    glLinkProgram(shaderProgram);
-    GLint ok = GL_FALSE;
-    glGetProgramiv(shaderProgram, GL_LINK_STATUS, &ok);
-    if (!ok) {
-        char log[2048] = {};
-        glGetProgramInfoLog(shaderProgram, sizeof(log), nullptr, log);
-        std::cerr << "Link error: " << log << '\n';
-    }
-    glDeleteShader(vertex);
-    glDeleteShader(fragment);
-    if (!ok) {
-        glDeleteProgram(shaderProgram);
-        return 0;
-    }
-    return shaderProgram;
-}
 
 struct Mesh {
     GLuint vao = 0, vbo = 0, ebo = 0, normalVbo = 0;
@@ -605,13 +460,7 @@ void drawPart(const glm::mat4 &vp, const glm::mat4 &root, const Mesh &mesh, cons
     glm::mat4 local = glm::translate(glm::mat4(1.0f), offset);
     local = glm::scale(local, scale);
     const glm::mat4 model = root * local;
-    const glm::mat4 mvp = vp * model;
-    glUniformMatrix4fv(mvpLocation, 1, GL_FALSE, glm::value_ptr(mvp));
-    if (specularStrength > 0.0f || woodPart != WoodPart::None) {
-        const glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model)));
-        glUniformMatrix4fv(modelLocation, 1, GL_FALSE, glm::value_ptr(model));
-        glUniformMatrix3fv(normalMatrixLocation, 1, GL_FALSE, glm::value_ptr(normalMatrix));
-    }
+    glUniformMatrix4fv(modelLocation, 1, GL_FALSE, glm::value_ptr(model));
     glUniform3fv(colorLocation, 1, glm::value_ptr(color));
     glUniform1i(reliefLocation, relief ? 1 : 0);
     glUniform1f(specularStrengthLocation, specularStrength);
@@ -660,21 +509,7 @@ Lute::Lute(const glm::vec3 &pos, float scale) : position(pos), rotation(0.0f), s
 }
 
 bool Lute::initialize() {
-    if (program) return true;
-    program = createProgram();
-    if (!program) return false;
-    mvpLocation = glGetUniformLocation(program, "uMVP");
-    modelLocation = glGetUniformLocation(program, "uModel");
-    normalMatrixLocation = glGetUniformLocation(program, "uNormalMatrix");
-    cameraPositionLocation = glGetUniformLocation(program, "uCameraPosition");
-    specularStrengthLocation = glGetUniformLocation(program, "uSpecularStrength");
-    shininessLocation = glGetUniformLocation(program, "uShininess");
-    metallicLocation = glGetUniformLocation(program, "uMetallic");
-    colorLocation = glGetUniformLocation(program, "uColor");
-    opacityLocation = glGetUniformLocation(program, "uOpacity");
-    reliefLocation = glGetUniformLocation(program, "uRelief");
-    woodPartLocation = glGetUniformLocation(program, "uWoodPart");
-    pegboxProfileLocation = glGetUniformLocation(program, "uPegboxProfile");
+    if (cube.vao) return true;
     GLint previousVao = 0, previousBuffer = 0;
     glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &previousVao);
     glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &previousBuffer);
@@ -706,8 +541,6 @@ void Lute::shutdown() {
     cube.destroy();
     neck.destroy();
     fretPlate.destroy();
-    if (program) glDeleteProgram(program);
-    program = 0;
     mvpLocation = colorLocation = reliefLocation = -1;
     opacityLocation = -1;
     modelLocation = normalMatrixLocation = cameraPositionLocation = -1;
@@ -716,8 +549,20 @@ void Lute::shutdown() {
     woodPartLocation = pegboxProfileLocation = -1;
 }
 
-void Lute::draw(const glm::mat4 &vp, const glm::vec3 &cameraPosition) const {
-    if (!program) return;
+void Lute::draw(ShaderProgram *shader) const {
+    if (!cube.vao) return;
+    program = shader->program;
+    mvpLocation = normalMatrixLocation = cameraPositionLocation = -1;
+    modelLocation = glGetUniformLocation(program, "model");
+    specularStrengthLocation = glGetUniformLocation(program, "uSpecularStrength");
+    shininessLocation = glGetUniformLocation(program, "uShininess");
+    metallicLocation = glGetUniformLocation(program, "uMetallic");
+    colorLocation = glGetUniformLocation(program, "uColor");
+    opacityLocation = glGetUniformLocation(program, "uOpacity");
+    reliefLocation = glGetUniformLocation(program, "uRelief");
+    woodPartLocation = glGetUniformLocation(program, "uWoodPart");
+    pegboxProfileLocation = glGetUniformLocation(program, "uPegboxProfile");
+    const glm::mat4 vp(1.0f);
     glm::mat4 root(1.0f);
     root = glm::translate(root, position);
     root = glm::rotate(root, glm::radians(rotation.x), glm::vec3(1, 0, 0));
@@ -730,7 +575,6 @@ void Lute::draw(const glm::mat4 &vp, const glm::vec3 &cameraPosition) const {
     glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &previousVao);
     glUseProgram(program);
     glUniform1f(opacityLocation, 1.0f);
-    glUniform3fv(cameraPositionLocation, 1, glm::value_ptr(cameraPosition));
     const float cheekAngle = glm::radians(cheekTiltDegrees);
     glUniform2f(pegboxProfileLocation,
                 cheekOffset - cheekWidth * 0.5f / std::cos(cheekAngle) + 0.002f,
