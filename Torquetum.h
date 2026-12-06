@@ -31,7 +31,9 @@ public:
 
     void init();
     void draw(ShaderProgram *shader);
-    std::vector<glm::vec3> getNormals() const;
+    void toggleSpin() { spinning = !spinning; }
+    bool isSpinning() const { return spinning; }
+    void update(float dt);
 
     static constexpr float BASE_W = 0.8f, BASE_D = 0.8f, BASE_T = 0.04f;
     static constexpr float PLATE_T = 0.03f;
@@ -48,6 +50,11 @@ public:
     static constexpr float PLUMB_LEN = 0.22f, BOB_R = 0.010f;
 
 private:
+    bool spinning = false;
+    float spinSpeed = 0.0f;
+    float spinAngle = 0.0f;
+    static constexpr float SPIN_SPEED = 30.0f, SPIN_EASE = 2.5f;
+
     TriMesh *base = nullptr, *equatorPlate = nullptr, *disk = nullptr;
     TriMesh *bar = nullptr, *vane = nullptr, *pad = nullptr, *neck = nullptr;
     TriMesh *crista = nullptr, *semis = nullptr, *rod = nullptr, *bracket = nullptr;

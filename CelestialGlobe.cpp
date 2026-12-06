@@ -240,22 +240,12 @@ void CelestialGlobe::updateInteraction() const {
     lastTime_ = now;
     if (dt > 0.1f) dt = 0.1f;                                  // no big jump after a pause
 
-    GLFWwindow* win = inputEnabled_ ? glfwGetCurrentContext() : nullptr;
-    if (win) {
-        const bool down = glfwGetKey(win, keyToggle_) == GLFW_PRESS;
-        if (down && !toggleWasDown_) autoSpin_ = !autoSpin_;   // one toggle per key press
-        toggleWasDown_ = down;
-        float dir = 0.0f;
-        if (glfwGetKey(win, keyLeft_)  == GLFW_PRESS) dir -= 1.0f;
-        if (glfwGetKey(win, keyRight_) == GLFW_PRESS) dir += 1.0f;
-        if (dir != 0.0f) spinDeg_ = std::fmod(spinDeg_ + dir * 60.0f * dt, 360.0f);
-    }
     if (autoSpin_) spinDeg_ = std::fmod(spinDeg_ + spinSpeed_ * dt, 360.0f);
 }
 
 // ---------- drawing ----------
 void CelestialGlobe::draw(GLuint program) const {
-    updateInteraction();                           // keyboard + animation, so main needs no extra calls
+    updateInteraction();
     for (const Part& p : parts_) drawPart(p, program);
 }
 

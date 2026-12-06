@@ -9,6 +9,9 @@
       <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
       <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
     </Filter>
+    <Filter Include="imgui">
+      <UniqueIdentifier>{2B4749BF-232E-41AF-92DF-30566AC06FC4}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Shader Files">
       <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
       <Extensions>glsl;vert;frag</Extensions>
@@ -60,6 +63,30 @@
     <ClCompile Include="AnamorphSkull.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Gallery.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="StandCamera.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="imgui\imgui.cpp">
+      <Filter>imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="imgui\imgui_draw.cpp">
+      <Filter>imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="imgui\imgui_tables.cpp">
+      <Filter>imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="imgui\imgui_widgets.cpp">
+      <Filter>imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="imgui\backends\imgui_impl_glfw.cpp">
+      <Filter>imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="imgui\backends\imgui_impl_opengl3.cpp">
+      <Filter>imgui</Filter>
+    </ClCompile>
     <ClCompile Include="Skull.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -79,9 +106,6 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="background.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="Floor.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
@@ -122,6 +146,39 @@
     <ClInclude Include="AnamorphSkull.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Gallery.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="StandCamera.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="imgui\imgui.h">
+      <Filter>imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="imgui\imconfig.h">
+      <Filter>imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="imgui\imgui_internal.h">
+      <Filter>imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="imgui\imstb_rectpack.h">
+      <Filter>imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="imgui\imstb_textedit.h">
+      <Filter>imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="imgui\imstb_truetype.h">
+      <Filter>imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="imgui\backends\imgui_impl_glfw.h">
+      <Filter>imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="imgui\backends\imgui_impl_opengl3.h">
+      <Filter>imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="imgui\backends\imgui_impl_opengl3_loader.h">
+      <Filter>imgui</Filter>
+    </ClInclude>
     <ClInclude Include="Skull.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -152,17 +209,8 @@
     <ClInclude Include="background.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Floor.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <None Include="vshader.glsl">
-      <Filter>Shader Files</Filter>
-    </None>
-    <None Include="fshader.glsl">
-      <Filter>Shader Files</Filter>
-    </None>
     <None Include="torquetum_mesh_vshader.glsl">
       <Filter>Shader Files</Filter>
     </None>
@@ -193,12 +241,6 @@
     <None Include="anamorph_mesh_fshader.glsl">
       <Filter>Shader Files</Filter>
     </None>
-    <None Include="floor_mesh_vshader.glsl">
-      <Filter>Shader Files</Filter>
-    </None>
-    <None Include="floor_mesh_fshader.glsl">
-      <Filter>Shader Files</Filter>
-    </None>
     <None Include="lute_mesh_vshader.glsl">
       <Filter>Shader Files</Filter>
     </None>
@@ -217,6 +259,18 @@
     <None Include="book_mesh_fshader.glsl">
       <Filter>Shader Files</Filter>
     </None>
+    <None Include="globe_mesh_vshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="globe_mesh_fshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="compass_mesh_vshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="compass_mesh_fshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
     <None Include="pipebundle_mesh_vshader.glsl">
       <Filter>Shader Files</Filter>
     </None>
@@ -227,6 +281,18 @@
       <Filter>Shader Files</Filter>
     </None>
     <None Include="background_mesh_fshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="gallery_mesh_vshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="gallery_mesh_fshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="pick_vshader.glsl">
+      <Filter>Shader Files</Filter>
+    </None>
+    <None Include="pick_fshader.glsl">
       <Filter>Shader Files</Filter>
     </None>
   </ItemGroup>

@@ -132,12 +132,6 @@ void Carpet::init(const char *textureFile)
     loadTexture(textureFile);
 }
 
-std::vector<glm::vec3> Carpet::getNormals() const
-{
-    if (!mesh) return {};
-    return mesh->vertNormals;
-}
-
 glm::vec3 Carpet::surfacePoint(float x, float z) const
 {
     return glm::vec3(modelTransform * glm::vec4(x, LIFT, z, 1.0f));

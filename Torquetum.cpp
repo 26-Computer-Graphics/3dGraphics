@@ -42,15 +42,6 @@ void Torquetum::drawPart(TriMesh *mesh, const glm::mat4 &M, const glm::vec3 &col
     mesh->render(shader);
 }
 
-std::vector<glm::vec3> Torquetum::getNormals() const
-{
-    std::vector<glm::vec3> normals;
-    const TriMesh *all[] = { base, equatorPlate, disk, bar, vane, pad, neck, crista, semis, rod, bracket, strut, bob };
-    for (const TriMesh *m : all)
-        if (m) normals.insert(normals.end(), m->getNormals().begin(), m->getNormals().end());
-    return normals;
-}
-
 // 경첩 좌표계에서 +x 방향으로 dist만큼 떨어진, angleDeg만큼 기운 판 아래를 받치는 세로 막대의 행렬을 만든다.
 glm::mat4 Torquetum::strutTransform(float dist, float angleDeg) const
 {
@@ -62,6 +53,13 @@ glm::mat4 Torquetum::strutTransform(float dist, float angleDeg) const
 }
 
 // 받침 → 뒤로 들린 판 → 윗면이 반대로 기운 쐐기형 원기둥 → 금색 일자 판 → 네 다리·기둥 → 세로 원판 → 브래킷·봉·반원판 순서로 조립한다. 다림추는 항상 수직.
+void Torquetum::update(float dt)
+{
+    float target = spinning ? SPIN_SPEED : 0.0f;
+    spinSpeed += (target - spinSpeed) * (1.0f - expf(-SPIN_EASE * dt));
+    spinAngle = fmodf(spinAngle + spinSpeed * dt, 360.0f);
+}
+
 void Torquetum::draw(ShaderProgram *shader)
 {
     using glm::mat4; using glm::vec3; using glm::vec4;
@@ -93,6 +91,7 @@ void Torquetum::draw(ShaderProgram *shader)
     }
 
     mat4 M_stand = glm::translate(M_bar, vec3(0, BAR_T, 0));
+    M_stand = glm::rotate(M_stand, glm::radians(spinAngle), Y);
     drawPart(pad, glm::translate(M_stand, vec3(0, PAD_T * 0.5f, 0)), brassColor, shader, true);
     for (float sx : { -1.0f, 1.0f })
         for (float sz : { -1.0f, 1.0f }) {
@@ -105,7 +104,10 @@ void Torquetum::draw(ShaderProgram *shader)
     drawPart(neck, M_neck, brassColor, shader, true);
 
     mat4 M_crista = glm::translate(M_neck, vec3(0, NECK_H + CRISTA_R, 0));
+    glEnable(GL_POLYGON_OFFSET_FILL);
+    glPolygonOffset(-1.0f, -2.0f);
     drawPart(crista, M_crista, dialColor, shader, true);
+    glDisable(GL_POLYGON_OFFSET_FILL);
 
     float zFront = CRISTA_D * 0.5f + SEMIS_GAP;
     float b = glm::radians(bracketAngle), r = glm::radians(rodAngle);

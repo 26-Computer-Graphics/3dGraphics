@@ -13,12 +13,6 @@ void Table::init()
     box->initGL();
 }
 
-std::vector<glm::vec3> Table::getNormals() const
-{
-    if (!box) return {};
-    return box->getNormals();
-}
-
 glm::vec3 Table::topPoint(float x, float z) const
 {
     return glm::vec3(modelTransform * glm::vec4(x, TOP_Y, z, 1.0f));
