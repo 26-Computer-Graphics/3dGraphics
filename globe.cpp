@@ -1,10 +1,6 @@
 #include "globe.h"
 
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <Windows.h>
-#include <wincodec.h>
-#include <wrl/client.h>
+#include "texture_image.h"
 #include <glad/glad.h>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -16,9 +12,6 @@
 #include <string>
 #include <vector>
 
-#pragma comment(lib, "windowscodecs.lib")
-#pragma comment(lib, "ole32.lib")
-
 namespace {
 GLuint program = 0, vao = 0, vbo = 0, ebo = 0, mapTexture = 0;
 GLint mvpLocation = -1, modelLocation = -1, colorLocation = -1, handleColorLocation = -1;
@@ -27,58 +20,11 @@ GLint cameraPositionLocation = -1;
 GLsizei indexCount = 0;
 constexpr float pi = 3.14159265359f;
 
-struct ComSession {
-    HRESULT result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-
-    ~ComSession() {
-        if (SUCCEEDED(result)) CoUninitialize();
-    }
-};
-
 bool loadMapTexture() {
-    std::wstring path(32768, L'\0');
-    const DWORD pathLength = GetModuleFileNameW(nullptr, &path[0], static_cast<DWORD>(path.size()));
-    if (!pathLength || pathLength >= path.size()) return false;
-    path.resize(pathLength);
-    const auto separator = path.find_last_of(L"\\/");
-    if (separator == std::wstring::npos) return false;
-    path.resize(separator + 1);
-    path += L"assets\\BottomGlobe-antique.png";
-
-    ComSession com;
-    if (FAILED(com.result) && com.result != RPC_E_CHANGED_MODE) return false;
-    using Microsoft::WRL::ComPtr;
-    ComPtr<IWICImagingFactory> factory;
-    ComPtr<IWICBitmapDecoder> decoder;
-    ComPtr<IWICBitmapFrameDecode> frame;
-    ComPtr<IWICFormatConverter> converter;
-    HRESULT result = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                                      IID_PPV_ARGS(factory.GetAddressOf()));
-    if (SUCCEEDED(result))
-        result = factory->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ,
-                                                    WICDecodeMetadataCacheOnLoad,
-                                                    decoder.GetAddressOf());
-    if (SUCCEEDED(result)) result = decoder->GetFrame(0, frame.GetAddressOf());
-    UINT width = 0, height = 0;
-    if (SUCCEEDED(result)) result = frame->GetSize(&width, &height);
-    if (SUCCEEDED(result) && (!width || !height || width > 4096 || height > 4096))
-        result = E_INVALIDARG;
-    if (SUCCEEDED(result)) result = factory->CreateFormatConverter(converter.GetAddressOf());
-    if (SUCCEEDED(result))
-        result = converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppRGBA,
-                                       WICBitmapDitherTypeNone, nullptr, 0.0,
-                                       WICBitmapPaletteTypeCustom);
-    std::vector<unsigned char> pixels;
-    if (SUCCEEDED(result)) {
-        pixels.resize(static_cast<size_t>(width) * height * 4);
-        result = converter->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size()),
-                                       pixels.data());
-    }
-    if (FAILED(result)) {
-        std::wcerr << L"Failed to load globe texture: " << path << L" (" << result << L")\n";
-        return false;
-    }
-
+    texture_image::Image image;
+    if (!texture_image::load(L"BottomGlobe-antique.png", 4, image)) return false;
+    const int width = image.width, height = image.height;
+    const auto &pixels = image.pixels;
     GLint previousTexture = 0, previousAlignment = 0;
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
     glGetIntegerv(GL_UNPACK_ALIGNMENT, &previousAlignment);

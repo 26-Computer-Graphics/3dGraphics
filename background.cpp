@@ -1,10 +1,6 @@
 #include "background.h"
 
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <Windows.h>
-#include <wincodec.h>
-#include <wrl/client.h>
+#include "texture_image.h"
 #include <glad/glad.h>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -20,9 +16,6 @@
 #include <string>
 #include <vector>
 
-#pragma comment(lib, "windowscodecs.lib")
-#pragma comment(lib, "ole32.lib")
-
 namespace {
 constexpr float floorHeight = -2.45f;
 constexpr float curtainHeight = 13.44f;
@@ -35,59 +28,12 @@ GLint floorTextureLocation = -1, floorTextureMeanLocation = -1, curtainTextureLo
 float floorTextureMean = 0.5f;
 GLsizei indexCount = 0;
 
-struct ComSession {
-    HRESULT result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-
-    ~ComSession() {
-        if (SUCCEEDED(result)) CoUninitialize();
-    }
-};
-
 bool loadGrayscaleTexture(GLuint &texture, const wchar_t *filename, GLint wrap,
                           float *mean = nullptr) {
-    std::wstring path(32768, L'\0');
-    const DWORD pathLength = GetModuleFileNameW(nullptr, &path[0], static_cast<DWORD>(path.size()));
-    if (!pathLength || pathLength >= path.size()) return false;
-    path.resize(pathLength);
-    const auto separator = path.find_last_of(L"\\/");
-    if (separator == std::wstring::npos) return false;
-    path.resize(separator + 1);
-    path += L"assets\\";
-    path += filename;
-
-    ComSession com;
-    if (FAILED(com.result) && com.result != RPC_E_CHANGED_MODE) return false;
-    using Microsoft::WRL::ComPtr;
-    ComPtr<IWICImagingFactory> factory;
-    ComPtr<IWICBitmapDecoder> decoder;
-    ComPtr<IWICBitmapFrameDecode> frame;
-    ComPtr<IWICFormatConverter> converter;
-    HRESULT result = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                                      IID_PPV_ARGS(factory.GetAddressOf()));
-    if (SUCCEEDED(result))
-        result = factory->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ,
-                                                    WICDecodeMetadataCacheOnLoad,
-                                                    decoder.GetAddressOf());
-    if (SUCCEEDED(result)) result = decoder->GetFrame(0, frame.GetAddressOf());
-    UINT width = 0, height = 0;
-    if (SUCCEEDED(result)) result = frame->GetSize(&width, &height);
-    if (SUCCEEDED(result) && (!width || !height || width > 4096 || height > 4096))
-        result = E_INVALIDARG;
-    if (SUCCEEDED(result)) result = factory->CreateFormatConverter(converter.GetAddressOf());
-    if (SUCCEEDED(result))
-        result =
-            converter->Initialize(frame.Get(), GUID_WICPixelFormat8bppGray, WICBitmapDitherTypeNone,
-                                  nullptr, 0.0, WICBitmapPaletteTypeCustom);
-    std::vector<unsigned char> pixels;
-    if (SUCCEEDED(result)) {
-        pixels.resize(static_cast<size_t>(width) * height);
-        result =
-            converter->CopyPixels(nullptr, width, static_cast<UINT>(pixels.size()), pixels.data());
-    }
-    if (FAILED(result)) {
-        std::wcerr << L"Failed to load texture: " << path << L" (" << result << L")\n";
-        return false;
-    }
+    texture_image::Image image;
+    if (!texture_image::load(filename, 1, image)) return false;
+    const int width = image.width, height = image.height;
+    const auto &pixels = image.pixels;
     if (mean) {
         std::uint64_t total = 0;
         for (unsigned char value : pixels)
