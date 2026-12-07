@@ -1,11 +1,7 @@
 #include "book.h"
 #include "book_pose_data.h"
 #include "ShaderProgram.h"
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <Windows.h>
-#include <wincodec.h>
-#include <wrl/client.h>
+#include "texture_image.h"
 #include <glad/glad.h>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -16,9 +12,6 @@
 #include <limits>
 #include <string>
 #include <vector>
-
-#pragma comment(lib, "windowscodecs.lib")
-#pragma comment(lib, "ole32.lib")
 
 namespace {
 GLuint vao = 0, vbo = 0, ebo = 0;
@@ -33,57 +26,10 @@ constexpr std::array<size_t, 2> coverPartIndices{0, 2};
 using CurvedVertices = std::array<float, 12 * (curveSegments + 1)>;
 
 bool loadPageTexture(const wchar_t *filename, GLuint &texture) {
-    std::wstring path(32768, L'\0');
-    const DWORD pathLength = GetModuleFileNameW(nullptr, &path[0], static_cast<DWORD>(path.size()));
-    if (!pathLength || pathLength >= path.size()) return false;
-    path.resize(pathLength);
-    const auto separator = path.find_last_of(L"\\/");
-    if (separator == std::wstring::npos) return false;
-    path.resize(separator + 1);
-    path += L"assets\\";
-    path += filename;
-    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) path = std::wstring(L"assets\\") + filename;
-
-    struct ComSession {
-        HRESULT result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-
-        ~ComSession() {
-            if (SUCCEEDED(result)) CoUninitialize();
-        }
-    } com;
-
-    if (FAILED(com.result) && com.result != RPC_E_CHANGED_MODE) return false;
-    using Microsoft::WRL::ComPtr;
-    ComPtr<IWICImagingFactory> factory;
-    ComPtr<IWICBitmapDecoder> decoder;
-    ComPtr<IWICBitmapFrameDecode> frame;
-    ComPtr<IWICFormatConverter> converter;
-    HRESULT result = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                                      IID_PPV_ARGS(factory.GetAddressOf()));
-    if (SUCCEEDED(result))
-        result = factory->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ,
-                                                    WICDecodeMetadataCacheOnLoad,
-                                                    decoder.GetAddressOf());
-    if (SUCCEEDED(result)) result = decoder->GetFrame(0, frame.GetAddressOf());
-    UINT width = 0, height = 0;
-    if (SUCCEEDED(result)) result = frame->GetSize(&width, &height);
-    if (SUCCEEDED(result) && (!width || !height || width > 4096 || height > 4096))
-        result = E_INVALIDARG;
-    if (SUCCEEDED(result)) result = factory->CreateFormatConverter(converter.GetAddressOf());
-    if (SUCCEEDED(result))
-        result = converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppRGBA,
-                                       WICBitmapDitherTypeNone, nullptr, 0.0,
-                                       WICBitmapPaletteTypeCustom);
-    std::vector<unsigned char> pixels;
-    if (SUCCEEDED(result)) {
-        pixels.resize(size_t(width) * height * 4);
-        result = converter->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size()),
-                                       pixels.data());
-    }
-    if (FAILED(result)) {
-        std::wcerr << L"Failed to load book page texture: " << path << L" (" << result << L")\n";
-        return false;
-    }
+    texture_image::Image image;
+    if (!texture_image::load(filename, 4, image)) return false;
+    const int width = image.width, height = image.height;
+    const auto &pixels = image.pixels;
     GLint previousTexture = 0, previousAlignment = 0;
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
     glGetIntegerv(GL_UNPACK_ALIGNMENT, &previousAlignment);

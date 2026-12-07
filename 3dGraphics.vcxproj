@@ -43,6 +43,9 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <LocalDebuggerWorkingDirectory>$(ProjectDir)</LocalDebuggerWorkingDirectory>
+  </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
@@ -116,6 +119,7 @@
     <ClCompile Include="book.cpp" />
     <ClCompile Include="pipe_bundle.cpp" />
     <ClCompile Include="background.cpp" />
+    <ClCompile Include="texture_image.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="InitShader.h" />
@@ -151,6 +155,8 @@
     <ClInclude Include="book_pose_data.h" />
     <ClInclude Include="pipe_bundle.h" />
     <ClInclude Include="background.h" />
+    <ClInclude Include="texture_image.h" />
+    <ClInclude Include="include\stb_image.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="torquetum_mesh_vshader.glsl" />
