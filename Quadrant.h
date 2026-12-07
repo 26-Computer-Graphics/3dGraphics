@@ -8,13 +8,6 @@
 // Same interface as the other exhibits: init() / setTransform() / draw(GLuint program).
 // Call init() once, after glfwMakeContextCurrent + gladLoad.
 // Origin of the model = bottom center (y = 0 is the table top). Height is about 0.62.
-//
-// INTERACTION (built in; the main program only needs init / setTransform / draw):
-//   a brass plumb bob on a thread hangs from the top of the round hole and swings like a pendulum.
-//   Click the quadrant with the left mouse button to stop it (it settles smoothly), click again to swing again.
-//   A click means: press and release without moving the mouse (so camera drags do not count).
-//   The click test draws the quadrant once into a hidden buffer with the program that draw() receives,
-//   so it needs no knowledge of the team's camera or shader names.
 // ============================================================
 #include <cstddef>
 #include <vector>
@@ -37,7 +30,6 @@ public:
     void setPendulumEnabled(bool on) { swinging_ = on; }                // start / stop swinging by code
     bool pendulumEnabled() const { return swinging_; }
     void setSwing(float maxAngleDegrees, float periodSeconds) { swingMaxDeg_ = maxAngleDegrees; swingPeriod_ = periodSeconds; }
-    void setInputEnabled(bool on) { inputEnabled_ = on; }               // false = ignore mouse clicks
 
 private:
     struct Vertex { glm::vec3 pos; glm::vec3 normal; glm::vec2 uv; };
@@ -59,23 +51,13 @@ private:
     glm::mat4 model_ = glm::mat4(1.0f);
     bool initialized_ = false;
 
-    // ---- pendulum + click state (mutable: draw() is const but animates by real time) ----
     float swingMaxDeg_ = 24.0f, swingPeriod_ = 2.4f;
-    bool inputEnabled_ = true;
     mutable bool swinging_ = true;           // false = settles to hang straight
     mutable float amp_ = 1.0f;               // 0..1, eases toward 1 (swinging) or 0 (stopped)
     mutable float phase_ = 0.0f;             // radians
     mutable float angle_ = 0.0f;             // current swing angle (degrees)
     mutable double lastTime_ = -1.0;
-    mutable bool mouseWasDown_ = false;
-    mutable double pressX_ = 0.0, pressY_ = 0.0, pressTime_ = 0.0;
-    mutable bool clickPending_ = false;
-    mutable double clickX_ = 0.0, clickY_ = 0.0, clickTime_ = 0.0;
-    mutable GLuint pickFbo_ = 0, pickTex_ = 0, pickDepth_ = 0;   // hidden buffer for the click test
-    mutable int pickW_ = 0, pickH_ = 0;
-    void updateInteraction(GLuint program) const;
-    bool hitTest(GLuint program, double cursorX, double cursorY) const;
-    void drawPartPick(const Part& p, GLuint program) const;      // flat white, used by the click test
+    void updateInteraction() const;
 
     void addPart(const std::vector<Vertex>& v, const std::vector<unsigned>& idx,
                  const glm::mat4& local, const glm::vec3& color,

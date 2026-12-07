@@ -4,6 +4,8 @@
 #include <array>
 #include <vector>
 
+class ShaderProgram;
+
 class Book {
 public:
     enum class PageImage { None, SmallBook, BigBook };
@@ -37,8 +39,9 @@ public:
     void useFixedPagePoses(float maximumAngle = 90.0f, float sag = 0.0f);
     void update(float deltaTime);
     bool handleClick(const glm::vec3 &rayStart, const glm::vec3 &rayEnd);
-    bool hit(const glm::vec3 &rayStart, const glm::vec3 &rayEnd, float *distance = nullptr) const;
-    void draw(const glm::mat4 &viewProjection, const glm::vec3 &cameraPosition) const;
+    bool hit(const glm::vec3 &rayStart, const glm::vec3 &rayEnd,
+             float *distance = nullptr) const;
+    void draw(ShaderProgram *shader) const;
 
 private:
     struct PagePose {

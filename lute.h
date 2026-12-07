@@ -3,6 +3,8 @@
 #include <glm/glm.hpp>
 #include <array>
 
+class ShaderProgram;
+
 class Lute {
 public:
     glm::vec3 position;
@@ -14,7 +16,7 @@ public:
     static bool initialize();
     static void shutdown();
 
-    void draw(const glm::mat4 &viewProjection, const glm::vec3 &cameraPosition) const;
+    void draw(ShaderProgram *shader) const;
 
 private:
     std::array<float, 12> tuningHeadAngles{};

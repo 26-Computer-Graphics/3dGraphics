@@ -19,7 +19,6 @@ public:
 
     void init();
     void draw(ShaderProgram *shader);
-    std::vector<glm::vec3> getNormals() const;
 
     glm::vec3 topPoint(float x, float z) const;
     glm::vec3 shelfPoint(float x, float z) const;
