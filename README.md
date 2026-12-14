@@ -181,7 +181,7 @@ flowchart LR
 | [GLAD](https://glad.dav1d.de/) | OpenGL 함수 로딩 |
 | [GLM](https://github.com/g-truc/glm) | 벡터 · 행렬 연산 |
 | [Dear ImGui](https://github.com/ocornut/imgui) 1.93 | 해설 UI |
-| [stb_image](https://github.com/nothings/stb) | 이미지 텍스처 로딩 (실습 시간 제공) |
+| [stb_image](https://github.com/nothings/stb) | 이미지 텍스처 로딩 |
 
 라이브러리 헤더와 `glfw3.lib`는 저장소의 `third_party/include/`, `third_party/lib/`, `third_party/imgui/`에 포함되어 있어 별도 설치가 필요 없습니다. UI 폰트는 Windows 기본 글꼴인 맑은 고딕을 사용합니다.
 
