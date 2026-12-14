@@ -445,6 +445,6 @@ Win32/
 *.dt.module.json
 *.command
 *.vcxproj.user
-!lib/
-!lib/*.lib
-!lib/*.dll
+!third_party/lib/
+!third_party/lib/*.lib
+!third_party/lib/*.dll

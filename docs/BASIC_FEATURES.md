@@ -8,8 +8,8 @@
 
 | 공간 | 사용 기술 | 관련 파일 |
 |---|---|---|
-| 그림 속 방 | 바닥 · 벽 · 커튼을 메시로 구성, 바닥은 프래그먼트 셰이더에서 코스마티 문양을 절차적으로 생성 + 대리석 얼룩 텍스처, 커튼은 다마스크 무늬 텍스처 | `background.cpp`, `background_mesh_*shader.glsl` |
-| 미술관 전시장 | 벽 · 바닥 · 액자 · 조명을 박스 메시로 조합 | `Gallery.cpp`, `gallery_mesh_*shader.glsl` |
+| 그림 속 방 | 바닥 · 벽 · 커튼을 메시로 구성, 바닥은 프래그먼트 셰이더에서 코스마티 문양을 절차적으로 생성 + 대리석 얼룩 텍스처, 커튼은 다마스크 무늬 텍스처 | `src/scene/background.cpp`, `shaders/background_mesh_*shader.glsl` |
+| 미술관 전시장 | 벽 · 바닥 · 액자 · 조명을 박스 메시로 조합 | `src/scene/Gallery.cpp`, `shaders/gallery_mesh_*shader.glsl` |
 
 - 두 공간은 같은 월드 안에서 x = 50 떨어진 좌표에 배치하고, 이동 가능 영역을 제한해 닫힌 공간으로 만들었습니다.
 - 두 공간을 액자로 잇는 방법은 추가 기능의 [스텐실 포털 + 액자 평면화](ADVANCED_FEATURES.md#3-스텐실-포털--액자-평면화)에 정리했습니다.
@@ -36,20 +36,20 @@ flowchart TD
 
 | 오브젝트 | 모델링 기술 | 담당 | 관련 파일 |
 |---|---|---|---|
-| 탁자 | 박스 프리미티브 조합 | 이승언 | `Table.cpp` |
-| 카펫 | 격자 메시를 상판 모서리에서 원호로 굽힘(수평 R·sin(d/R), 아래 R·(1−cos(d/R))) + 처짐 · 물결 · 주름 함수, 카펫 텍스처 | 이승언 | `Carpet.cpp` |
-| 토르케툼 | 박스 · 원기둥 · 쐐기 원판(높이 H + R·tan ε) · 링 프리미티브, 부품별 계층 모델 행렬 | 이승언 | `Torquetum.cpp` |
-| 스탠딩 카메라(광원) | 박스 부품으로 삼각대와 본체 구성, 광원 위치와 방향에 맞춰 배치 | 이승언 | `StandCamera.cpp` |
-| 천구의 | 구 + 링 + 받침, 별 지도 텍스처(4096×2048)를 코드로 생성(격자 · 황도 · 별자리) | 박서현 | `CelestialGlobe.cpp` |
-| 원통 해시계 | 단면 곡선을 축 둘레로 회전시킨 회전체(lathe) 메시 | 박서현 | `CylinderDial.cpp` |
-| 사분의 | 사분원 눈금판 + 추 | 박서현 | `Quadrant.cpp` |
-| 다면체 해시계 | 잘린 피라미드 다면체, 면마다 해시계 문양 절차적 생성 | 박서현 | `PolyhedralSundial.cpp` |
-| 해골 | 거리 함수(SDF)로 정의한 형태를 Surface Nets로 메시화, 주변 가림(AO) 기반 색 ([아래 설명](#해골-sdf-기반-모델링)) | 박서현 | `Skull.cpp` |
-| 류트 | 회전 프로파일 + 리브 단위 몸통(타원체 법선), 베지어 곡선 튜브 현, 나무결 셰이더 | 이동헌 | `lute.cpp` |
-| 책 2권 | 표지 · 책등 · 페이지 메시, 페이지 이미지 텍스처, 가죽 노멀 맵 (페이지 곡면은 [추가 기능: 시뮬레이션](ADVANCED_FEATURES.md#5-시뮬레이션-기반-배치)) | 이동헌 | `book.cpp` |
-| 지구의 | UV 구 + 지도 텍스처 + 손잡이 축 | 이동헌 | `globe.cpp` |
-| 플루트 케이스 | 원기둥 관 메시, 구멍은 프래그먼트 셰이더에서 discard (관 배치는 [추가 기능: GJK](ADVANCED_FEATURES.md#5-시뮬레이션-기반-배치)) | 이동헌 | `pipe_bundle.cpp` |
-| 컴퍼스 | 회전체 부품 조합 | 이동헌 | `compass.cpp` |
+| 탁자 | 박스 프리미티브 조합 | 이승언 | `src/scene/Table.cpp` |
+| 카펫 | 격자 메시를 상판 모서리에서 원호로 굽힘(수평 R·sin(d/R), 아래 R·(1−cos(d/R))) + 처짐 · 물결 · 주름 함수, 카펫 텍스처 | 이승언 | `src/scene/Carpet.cpp` |
+| 토르케툼 | 박스 · 원기둥 · 쐐기 원판(높이 H + R·tan ε) · 링 프리미티브, 부품별 계층 모델 행렬 | 이승언 | `src/objects/upper_shelf/Torquetum.cpp` |
+| 스탠딩 카메라(광원) | 박스 부품으로 삼각대와 본체 구성, 광원 위치와 방향에 맞춰 배치 | 이승언 | `src/scene/StandCamera.cpp` |
+| 천구의 | 구 + 링 + 받침, 별 지도 텍스처(4096×2048)를 코드로 생성(격자 · 황도 · 별자리) | 박서현 | `src/objects/upper_shelf/CelestialGlobe.cpp` |
+| 원통 해시계 | 단면 곡선을 축 둘레로 회전시킨 회전체(lathe) 메시 | 박서현 | `src/objects/upper_shelf/CylinderDial.cpp` |
+| 사분의 | 사분원 눈금판 + 추 | 박서현 | `src/objects/upper_shelf/Quadrant.cpp` |
+| 다면체 해시계 | 잘린 피라미드 다면체, 면마다 해시계 문양 절차적 생성 | 박서현 | `src/objects/upper_shelf/PolyhedralSundial.cpp` |
+| 해골 | 거리 함수(SDF)로 정의한 형태를 Surface Nets로 메시화, 주변 가림(AO) 기반 색 ([아래 설명](#해골-sdf-기반-모델링)) | 박서현 | `src/objects/skull/Skull.cpp` |
+| 류트 | 회전 프로파일 + 리브 단위 몸통(타원체 법선), 베지어 곡선 튜브 현, 나무결 셰이더 | 이동헌 | `src/objects/lower_shelf/lute.cpp` |
+| 책 2권 | 표지 · 책등 · 페이지 메시, 페이지 이미지 텍스처, 가죽 노멀 맵 (페이지 곡면은 [추가 기능: 시뮬레이션](ADVANCED_FEATURES.md#5-시뮬레이션-기반-배치)) | 이동헌 | `src/objects/lower_shelf/book.cpp` |
+| 지구의 | UV 구 + 지도 텍스처 + 손잡이 축 | 이동헌 | `src/objects/lower_shelf/globe.cpp` |
+| 플루트 케이스 | 원기둥 관 메시, 구멍은 프래그먼트 셰이더에서 discard (관 배치는 [추가 기능: GJK](ADVANCED_FEATURES.md#5-시뮬레이션-기반-배치)) | 이동헌 | `src/objects/lower_shelf/pipe_bundle.cpp` |
+| 컴퍼스 | 회전체 부품 조합 | 이동헌 | `src/objects/lower_shelf/compass.cpp` |
 
 <details>
 <summary>흐름도: 오브젝트 생성 · 렌더링 흐름</summary>
@@ -74,7 +74,7 @@ flowchart TD
   2. smin(a, b) = min(a, b) − h²k/4 (h = max(k − |a − b|, 0)/k)로 부드럽게 합성, smax로 눈구멍 · 콧구멍 제거
   3. 3D 격자에서 부호가 바뀌는 칸마다 정점 하나(모서리 교차점 평균) 배치 → Surface Nets로 사각형 연결
   4. 주변 가림(AO) 값으로 움푹한 곳을 어둡게 색칠
-- **관련 파일**: `Skull.cpp`
+- **관련 파일**: `src/objects/skull/Skull.cpp`
 
 <details>
 <summary>흐름도: SDF 메시화 파이프라인</summary>
@@ -132,7 +132,7 @@ flowchart TD
   2. 이웃 픽셀과의 높이 차이로 각 픽셀의 노멀을 계산해 텍스처의 R · G 채널에 저장합니다. (B는 높이, A는 얼룩무늬)
   3. 프래그먼트 셰이더에서 `dFdx` · `dFdy`(화면에서 이웃 픽셀 사이의 위치 · UV 변화량)로 표면의 탄젠트 방향을 구합니다. 정점마다 탄젠트를 미리 계산해 넘기지 않아도 됩니다.
   4. 이 탄젠트 방향을 기준으로 표면 노멀을 기울여, 빛을 받을 때 가죽 결이 울퉁불퉁하게 보이게 합니다.
-- **관련 파일**: `book.cpp`, `book_mesh_fshader.glsl`
+- **관련 파일**: `src/objects/lower_shelf/book.cpp`, `shaders/book_mesh_fshader.glsl`
 
 <details>
 <summary>흐름도: 노멀 맵 파이프라인</summary>
@@ -177,11 +177,11 @@ flowchart TD
 
 | 구성 | 사용 기술 | 관련 파일 |
 |---|---|---|
-| 1인칭 카메라 | 마우스 이동량 × 감도로 yaw/pitch 누적(pitch ±85° 제한), `glm::lookAt`으로 뷰 행렬, `GLFW_CURSOR_DISABLED` | `main.cpp` |
-| 이동 | WASD, yaw만 사용한 수평 이동, 속도 × dt, Ctrl 앉기(눈높이 보간) | `main.cpp` |
-| 충돌 | 바닥 평면 AABB 히트박스(탁자 · 해골 · 광원 받침) + 플레이어 반지름 0.4 확장, 걸을 수 있는 영역 사각형, x/z 축 분리 검사로 미끄러짐, 액자 모서리 별도 판정 | `main.cpp` |
-| 해설 UI | Dear ImGui 패널(이름 · 원제 · 해설 · 가능한 동작), 맑은 고딕 폰트 | `main.cpp` |
-| 클릭 상호작용 | 바라보는 오브젝트의 동작 함수를 main에서 호출 (오브젝트 판별은 [추가 기능: GPU ID 버퍼 피킹](ADVANCED_FEATURES.md#4-gpu-id-버퍼-피킹)) | 각 오브젝트 + `main.cpp` |
+| 1인칭 카메라 | 마우스 이동량 × 감도로 yaw/pitch 누적(pitch ±85° 제한), `glm::lookAt`으로 뷰 행렬, `GLFW_CURSOR_DISABLED` | `src/main.cpp` |
+| 이동 | WASD, yaw만 사용한 수평 이동, 속도 × dt, Ctrl 앉기(눈높이 보간) | `src/main.cpp` |
+| 충돌 | 바닥 평면 AABB 히트박스(탁자 · 해골 · 광원 받침) + 플레이어 반지름 0.4 확장, 걸을 수 있는 영역 사각형, x/z 축 분리 검사로 미끄러짐, 액자 모서리 별도 판정 | `src/main.cpp` |
+| 해설 UI | Dear ImGui 패널(이름 · 원제 · 해설 · 가능한 동작), 맑은 고딕 폰트 | `src/main.cpp` |
+| 클릭 상호작용 | 바라보는 오브젝트의 동작 함수를 main에서 호출 (오브젝트 판별은 [추가 기능: GPU ID 버퍼 피킹](ADVANCED_FEATURES.md#4-gpu-id-버퍼-피킹)) | 각 오브젝트 + `src/main.cpp` |
 
 오브젝트별 상호작용과 예시 영상은 [오브젝트 상호작용](INTERACTIONS.md) 문서에 정리했습니다.
 

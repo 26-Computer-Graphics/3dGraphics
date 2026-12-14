@@ -113,7 +113,7 @@
   6. UI 패스        ImGui 해설 패널 · 조준점
 ```
 
-- 모든 오브젝트는 `init()` / `draw(ShaderProgram*)` 인터페이스를 따르고, `main.cpp`가 각 오브젝트의 동작 함수를 호출합니다.
+- 모든 오브젝트는 `init()` / `draw(ShaderProgram*)` 인터페이스를 따르고, `src/main.cpp`가 각 오브젝트의 동작 함수를 호출합니다.
 - 오브젝트별 셰이더는 각자의 재질 계산을 유지하면서, 공통으로 **Blinn-Phong + 스포트라이트**, **큐브맵 그림자(PCF)**, **액자 평면화**, **포털 클립** 함수를 사용합니다.
 
 <details>
@@ -183,7 +183,7 @@ flowchart LR
 | [Dear ImGui](https://github.com/ocornut/imgui) 1.93 | 해설 UI |
 | [stb_image](https://github.com/nothings/stb) | 이미지 텍스처 로딩 (실습 시간 제공) |
 
-라이브러리 헤더와 `glfw3.lib`는 저장소의 `include/`, `lib/`, `imgui/`에 포함되어 있어 별도 설치가 필요 없습니다. UI 폰트는 Windows 기본 글꼴인 맑은 고딕을 사용합니다.
+라이브러리 헤더와 `glfw3.lib`는 저장소의 `third_party/include/`, `third_party/lib/`, `third_party/imgui/`에 포함되어 있어 별도 설치가 필요 없습니다. UI 폰트는 Windows 기본 글꼴인 맑은 고딕을 사용합니다.
 
 ---
 
@@ -193,7 +193,7 @@ flowchart LR
 
 1. [Releases](https://github.com/26-Computer-Graphics/3dGraphics/releases)에서 실행 파일 zip을 내려받습니다.
 2. 압축을 풀고 폴더 안의 `3dGraphics.exe`를 실행합니다.
-3. 압축을 푼 폴더 구성을 그대로 유지해야 셰이더와 텍스처를 찾을 수 있습니다.
+3. 실행 파일 옆에 `assets/`와 `shaders/` 폴더가 있어야 하므로, 압축을 푼 폴더 구성을 그대로 유지합니다.
 
 > `VCRUNTIME140.dll`을 찾을 수 없다는 오류는 Visual C++ 런타임이 없는 PC에서 나타나며, [Microsoft Visual C++ 재배포 패키지(x64)](https://aka.ms/vc14/vc_redist.x64.exe)를 설치하면 해결됩니다.
 
@@ -205,7 +205,7 @@ git clone https://github.com/26-Computer-Graphics/3dGraphics.git
 
 1. Visual Studio에서 `3dGraphics.slnx`를 엽니다.
 2. 구성을 `Release` · `x64`로 선택합니다.
-3. `F5`로 빌드 후 실행합니다. (작업 디렉터리가 프로젝트 폴더로 설정되어 있어 셰이더와 `assets`를 바로 찾습니다)
+3. `F5`로 빌드 후 실행합니다. 빌드하면 `shaders/`와 `assets/`가 출력 폴더에 자동으로 복사되어, `x64\Release`의 `3dGraphics.exe`도 바로 실행할 수 있습니다.
 
 > Visual Studio 2022에서는 프로젝트 속성 → 일반 → 플랫폼 도구 집합을 `v143`으로 바꾸면 빌드할 수 있습니다.
 
@@ -229,23 +229,29 @@ git clone https://github.com/26-Computer-Graphics/3dGraphics.git
 
 ```
 3dGraphics/
-├─ main.cpp                    렌더링 루프, 카메라, 충돌, 피킹, UI, 상호작용 연결
-├─ ShaderManager / ShaderProgram   셰이더 로드 및 공통 uniform 설정
-├─ ShadowMap                   큐브맵 그림자
-├─ Gallery                     미술관 전시장, 액자, 포털
-├─ Skull / AnamorphSkull       해골 SDF 모델링 / 왜상 배치
-├─ Table / Carpet / Torquetum / StandCamera
-├─ CelestialGlobe / CylinderDial / Quadrant / PolyhedralSundial
-├─ lute / book / globe / pipe_bundle / compass
-├─ background                  바닥, 커튼, 방 배경
-├─ texture_image               stb_image 기반 이미지 로더
-├─ Geometry / Primitives       공용 메시 생성 함수
-├─ *_vshader.glsl / *_fshader.glsl   오브젝트별 셰이더
-├─ assets/                     이미지 텍스처
-├─ include/ · lib/ · imgui/    외부 라이브러리
-├─ docs/BASIC_FEATURES.md      기본 기능 구현 사항
-├─ docs/ADVANCED_FEATURES.md   추가 기능 구현 사항
-└─ docs/images/                문서 이미지
+├─ 3dGraphics.slnx / .vcxproj    Visual Studio 솔루션과 프로젝트
+├─ README.md
+├─ src/
+│  ├─ main.cpp                   렌더링 루프, 입력, UI, 상호작용 연결
+│  ├─ objects/
+│  │  ├─ upper_shelf/            천구의, 원통 해시계, 사분의, 다면체 해시계, 토르케툼
+│  │  ├─ lower_shelf/            류트, 책, 지구의, 플루트 케이스, 컴퍼스
+│  │  └─ skull/                  해골 모델과 왜상 배치
+│  ├─ scene/                     전시장, 탁자, 카펫, 배경, 광원 모형
+│  ├─ rendering/                 셰이더 관리와 그림자
+│  └─ common/                    공용 메시 생성과 이미지 로더
+├─ shaders/                      오브젝트별 GLSL 셰이더
+├─ assets/                       이미지 텍스처와 원본 리소스
+├─ docs/
+│  ├─ BASIC_FEATURES.md          기본 기능 구현 사항
+│  ├─ ADVANCED_FEATURES.md       추가 기능 구현 사항
+│  ├─ INTERACTIONS.md            오브젝트 상호작용
+│  └─ images/                    문서 이미지 · 상호작용 GIF
+└─ third_party/
+   ├─ include/                   GLFW, GLAD, GLM, stb_image 헤더
+   ├─ lib/                       GLFW 라이브러리
+   ├─ imgui/                     Dear ImGui와 라이선스
+   └─ glad.c                     OpenGL 함수 로더
 ```
 
 ---
