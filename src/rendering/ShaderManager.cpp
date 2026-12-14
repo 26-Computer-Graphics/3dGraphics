@@ -14,24 +14,24 @@ std::vector<ShaderProgram *> ShaderManager::litPrograms()
 
 void ShaderManager::init()
 {
-    load(torquetum, "torquetum_mesh_vshader.glsl", "torquetum_mesh_fshader.glsl");
-    load(lute, "lute_mesh_vshader.glsl", "lute_mesh_fshader.glsl");
-    load(celestialGlobe, "celestialglobe_mesh_vshader.glsl", "celestialglobe_mesh_fshader.glsl");
-    load(table, "table_mesh_vshader.glsl", "table_mesh_fshader.glsl");
-    load(shadowDepth, "shadow_depth_vshader.glsl", "shadow_depth_fshader.glsl");
-    load(carpet, "carpet_mesh_vshader.glsl", "carpet_mesh_fshader.glsl");
-    load(anamorph, "anamorph_mesh_vshader.glsl", "anamorph_mesh_fshader.glsl");
-    load(quadrant, "celestialglobe_mesh_vshader.glsl", "celestialglobe_mesh_fshader.glsl");
-    load(polyhedralSundial, "celestialglobe_mesh_vshader.glsl", "celestialglobe_mesh_fshader.glsl");
-    load(cylinderDial, "celestialglobe_mesh_vshader.glsl", "celestialglobe_mesh_fshader.glsl");
-    load(book, "book_mesh_vshader.glsl", "book_mesh_fshader.glsl");
-    load(terrestrialGlobe, "globe_mesh_vshader.glsl", "globe_mesh_fshader.glsl");
-    load(compass, "compass_mesh_vshader.glsl", "compass_mesh_fshader.glsl");
-    load(pipeBundle, "pipebundle_mesh_vshader.glsl", "pipebundle_mesh_fshader.glsl");
-    load(background, "background_mesh_vshader.glsl", "background_mesh_fshader.glsl");
-    load(gallery, "gallery_mesh_vshader.glsl", "gallery_mesh_fshader.glsl");
-    load(pick, "pick_vshader.glsl", "pick_fshader.glsl");
-    load(pickSkull, "anamorph_mesh_vshader.glsl", "pick_fshader.glsl");
+    load(torquetum, "shaders/torquetum_mesh_vshader.glsl", "shaders/torquetum_mesh_fshader.glsl");
+    load(lute, "shaders/lute_mesh_vshader.glsl", "shaders/lute_mesh_fshader.glsl");
+    load(celestialGlobe, "shaders/celestialglobe_mesh_vshader.glsl", "shaders/celestialglobe_mesh_fshader.glsl");
+    load(table, "shaders/table_mesh_vshader.glsl", "shaders/table_mesh_fshader.glsl");
+    load(shadowDepth, "shaders/shadow_depth_vshader.glsl", "shaders/shadow_depth_fshader.glsl");
+    load(carpet, "shaders/carpet_mesh_vshader.glsl", "shaders/carpet_mesh_fshader.glsl");
+    load(anamorph, "shaders/anamorph_mesh_vshader.glsl", "shaders/anamorph_mesh_fshader.glsl");
+    load(quadrant, "shaders/celestialglobe_mesh_vshader.glsl", "shaders/celestialglobe_mesh_fshader.glsl");
+    load(polyhedralSundial, "shaders/celestialglobe_mesh_vshader.glsl", "shaders/celestialglobe_mesh_fshader.glsl");
+    load(cylinderDial, "shaders/celestialglobe_mesh_vshader.glsl", "shaders/celestialglobe_mesh_fshader.glsl");
+    load(book, "shaders/book_mesh_vshader.glsl", "shaders/book_mesh_fshader.glsl");
+    load(terrestrialGlobe, "shaders/globe_mesh_vshader.glsl", "shaders/globe_mesh_fshader.glsl");
+    load(compass, "shaders/compass_mesh_vshader.glsl", "shaders/compass_mesh_fshader.glsl");
+    load(pipeBundle, "shaders/pipebundle_mesh_vshader.glsl", "shaders/pipebundle_mesh_fshader.glsl");
+    load(background, "shaders/background_mesh_vshader.glsl", "shaders/background_mesh_fshader.glsl");
+    load(gallery, "shaders/gallery_mesh_vshader.glsl", "shaders/gallery_mesh_fshader.glsl");
+    load(pick, "shaders/pick_vshader.glsl", "shaders/pick_fshader.glsl");
+    load(pickSkull, "shaders/anamorph_mesh_vshader.glsl", "shaders/pick_fshader.glsl");
 }
 
 void ShaderManager::setCamera(const glm::mat4 &view, const glm::mat4 &projection)

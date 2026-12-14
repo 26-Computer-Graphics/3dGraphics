@@ -14,7 +14,7 @@
   4. 메인 패스에서 current = |frag − light|, closest = texture(shadowCube, frag − light).r · far
   5. current − bias > closest 이면 그림자 (bias 0.03으로 shadow acne 방지)
   6. PCF: 20개 오프셋 방향, 반경 (1 + 시점 거리 / far) / 40 으로 샘플링해 평균
-- **관련 파일**: `ShadowMap.cpp`, `shadow_depth_*shader.glsl`, 각 오브젝트 프래그먼트 셰이더
+- **관련 파일**: `src/rendering/ShadowMap.cpp`, `shaders/shadow_depth_*shader.glsl`, 각 오브젝트 프래그먼트 셰이더
 
 <details>
 <summary>흐름도: 그림자 파이프라인</summary>
@@ -47,7 +47,7 @@ flowchart TD
   3. Q = E + d̂ · (|d|t + 0.04 · (|d| − |d|t)) → 깊이 4%만 남겨 Z-fighting 방지
   4. 최종 위치 = mix(P, Q, flatten)
 - **전환 조건**: 액자 정면 거리 · 옆 위치로 목표값 결정, 실제 값은 초당 1.2로 따라가 부드럽게 전환
-- **관련 파일**: 각 오브젝트 정점 셰이더, `main.cpp`
+- **관련 파일**: 각 오브젝트 정점 셰이더, `src/main.cpp`
 
 <details>
 <summary>흐름도: 액자 평면화 파이프라인</summary>
@@ -75,7 +75,7 @@ flowchart TD
   4. `gl_ClipDistance[0]`로 액자 평면보다 관람객 쪽 물체 제거
   5. 액자 0.5 이내에서는 두 공간을 잇는 터널 메시로 전환 (근평면 문제 방지)
   6. 플레이어가 액자를 통과하면 다른 공간 좌표로 위치 이동
-- **관련 파일**: `Gallery.cpp`, `main.cpp`
+- **관련 파일**: `src/scene/Gallery.cpp`, `src/main.cpp`
 
 <details>
 <summary>흐름도: 스텐실 포털 파이프라인</summary>
@@ -109,7 +109,7 @@ flowchart TD
   5. 최종 위치 = mix(P, Q, anamorphAmount)
 - **원리**: P와 Q가 E에서 출발한 같은 광선 위에 있어 E에서는 원래 해골, 다른 곳에서는 바닥에 늘어진 형체로 보임
 - **각도 전환**: 해골 기준 관람 방향각 θ = atan2를 계산, 원작 시점 범위(−25° ~ 120°)를 벗어난 정도에 smoothstep(−15°, 45°)을 적용해 실제 3D 해골로 점진 복원. 액자 속 그림 상태에서는 항상 왜상
-- **관련 파일**: `AnamorphSkull.cpp`, `anamorph_mesh_*shader.glsl`, `main.cpp`
+- **관련 파일**: `src/objects/skull/AnamorphSkull.cpp`, `shaders/anamorph_mesh_*shader.glsl`, `src/main.cpp`
 
 <details>
 <summary>흐름도: 왜상 파이프라인</summary>
@@ -141,7 +141,7 @@ flowchart TD
   4. 깊이 선형화: 거리 = 2nf / (f + n − z_ndc(f − n)), n = 0.1, f = 60 → 10 이내만 선택
   5. 선택된 오브젝트를 UI 패널에 표시, 좌클릭 시 동작 함수 호출
 - **장점**: 셰이더에서 모양이 바뀌는 물체도 화면에 보이는 그대로 선택
-- **관련 파일**: `pick_*shader.glsl`, `main.cpp`
+- **관련 파일**: `shaders/pick_*shader.glsl`, `src/main.cpp`
 
 <details>
 <summary>흐름도: 피킹 파이프라인</summary>
@@ -208,7 +208,7 @@ flowchart TD
   2. smin(a, b) = min(a, b) − h²k/4 (h = max(k − |a − b|, 0)/k)로 부드럽게 합성, smax로 눈구멍 · 콧구멍 제거
   3. 3D 격자에서 부호가 바뀌는 칸마다 정점 하나(모서리 교차점 평균) 배치 → Surface Nets로 사각형 연결
   4. 주변 가림(AO) 값으로 움푹한 곳을 어둡게 색칠
-- **관련 파일**: `Skull.cpp`
+- **관련 파일**: `src/objects/skull/Skull.cpp`
 
 <details>
 <summary>흐름도: SDF 메시화 파이프라인</summary>
@@ -228,7 +228,7 @@ flowchart TD
 ### 8. 절차적 노멀 맵 (책 가죽)
 
 - 셀룰러 노이즈 높이 맵 → 이웃 높이 차이로 노멀 계산 → RG 채널 저장 → 셰이더에서 dFdx/dFdy로 탄젠트 · 바이탄젠트를 구해 노멀 기울임
-- **관련 파일**: `book.cpp`, `book_mesh_fshader.glsl`
+- **관련 파일**: `src/objects/lower_shelf/book.cpp`, `shaders/book_mesh_fshader.glsl`
 
 <details>
 <summary>흐름도: 노멀 맵 파이프라인</summary>

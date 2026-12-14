@@ -1,308 +1,356 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Source Files">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    <Filter Include="assets">
+      <UniqueIdentifier>{6E9F430D-0619-568A-8596-69EF99B632DD}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Header Files">
-      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
-      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
+    <Filter Include="shaders">
+      <UniqueIdentifier>{47F0D5E4-24F3-5F95-B105-A7D21DC6BD19}</UniqueIdentifier>
     </Filter>
-    <Filter Include="imgui">
-      <UniqueIdentifier>{2B4749BF-232E-41AF-92DF-30566AC06FC4}</UniqueIdentifier>
+    <Filter Include="src">
+      <UniqueIdentifier>{B3E1ED78-703E-5D54-962E-8769A9E2E20C}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Shader Files">
-      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
-      <Extensions>glsl;vert;frag</Extensions>
+    <Filter Include="src\common">
+      <UniqueIdentifier>{0A6EFF7D-3823-5173-8F35-61B19DC13171}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\objects">
+      <UniqueIdentifier>{34AB36C3-56F6-59C3-A3D1-DF8F731DD91B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\objects\lower_shelf">
+      <UniqueIdentifier>{D0C1C8A6-E0CD-5CA9-A12A-F5FD96D3A7AE}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\objects\skull">
+      <UniqueIdentifier>{EDEFC01E-2BB2-5F08-BE97-25DC07DA91CB}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\objects\upper_shelf">
+      <UniqueIdentifier>{E2FC9C64-5BF4-57BE-8522-F9BBA4ABB50C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\rendering">
+      <UniqueIdentifier>{823955FB-D8EB-557C-A452-F7E393BA6E72}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\scene">
+      <UniqueIdentifier>{429FFFCD-6974-5FC9-A822-450D564B9790}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="third_party">
+      <UniqueIdentifier>{FF65D3C1-7234-5C7B-B57A-C20B66B994D1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="third_party\imgui">
+      <UniqueIdentifier>{C6AEDEA5-9E8E-52AA-83CC-861C937843BA}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="third_party\imgui\backends">
+      <UniqueIdentifier>{45134B6D-2A92-5493-8DB5-00BF39D32EA6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="third_party\include">
+      <UniqueIdentifier>{EC2E5D89-5533-568C-BB73-F22A3D2B62CF}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="main.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="third_party\glad.c">
+      <Filter>third_party</Filter>
     </ClCompile>
-    <ClCompile Include="compass.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\main.cpp">
+      <Filter>src</Filter>
     </ClCompile>
-    <ClCompile Include="globe.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\objects\lower_shelf\compass.cpp">
+      <Filter>src\objects\lower_shelf</Filter>
     </ClCompile>
-    <ClCompile Include="glad.c">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\objects\lower_shelf\globe.cpp">
+      <Filter>src\objects\lower_shelf</Filter>
     </ClCompile>
-    <ClCompile Include="Geometry.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\common\Geometry.cpp">
+      <Filter>src\common</Filter>
     </ClCompile>
-    <ClCompile Include="ShaderProgram.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\rendering\ShaderProgram.cpp">
+      <Filter>src\rendering</Filter>
     </ClCompile>
-    <ClCompile Include="Primitives.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\common\Primitives.cpp">
+      <Filter>src\common</Filter>
     </ClCompile>
-    <ClCompile Include="Torquetum.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\objects\upper_shelf\Torquetum.cpp">
+      <Filter>src\objects\upper_shelf</Filter>
     </ClCompile>
-    <ClCompile Include="lute.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\objects\lower_shelf\lute.cpp">
+      <Filter>src\objects\lower_shelf</Filter>
     </ClCompile>
-    <ClCompile Include="CelestialGlobe.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\objects\upper_shelf\CelestialGlobe.cpp">
+      <Filter>src\objects\upper_shelf</Filter>
     </ClCompile>
-    <ClCompile Include="ShaderManager.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\rendering\ShaderManager.cpp">
+      <Filter>src\rendering</Filter>
     </ClCompile>
-    <ClCompile Include="Table.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\scene\Table.cpp">
+      <Filter>src\scene</Filter>
     </ClCompile>
-    <ClCompile Include="ShadowMap.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\rendering\ShadowMap.cpp">
+      <Filter>src\rendering</Filter>
     </ClCompile>
-    <ClCompile Include="Carpet.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\scene\Carpet.cpp">
+      <Filter>src\scene</Filter>
     </ClCompile>
-    <ClCompile Include="AnamorphSkull.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\objects\skull\AnamorphSkull.cpp">
+      <Filter>src\objects\skull</Filter>
     </ClCompile>
-    <ClCompile Include="Gallery.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\scene\Gallery.cpp">
+      <Filter>src\scene</Filter>
     </ClCompile>
-    <ClCompile Include="StandCamera.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\scene\StandCamera.cpp">
+      <Filter>src\scene</Filter>
     </ClCompile>
-    <ClCompile Include="imgui\imgui.cpp">
-      <Filter>imgui</Filter>
+    <ClCompile Include="third_party\imgui\imgui.cpp">
+      <Filter>third_party\imgui</Filter>
     </ClCompile>
-    <ClCompile Include="imgui\imgui_draw.cpp">
-      <Filter>imgui</Filter>
+    <ClCompile Include="third_party\imgui\imgui_draw.cpp">
+      <Filter>third_party\imgui</Filter>
     </ClCompile>
-    <ClCompile Include="imgui\imgui_tables.cpp">
-      <Filter>imgui</Filter>
+    <ClCompile Include="third_party\imgui\imgui_tables.cpp">
+      <Filter>third_party\imgui</Filter>
     </ClCompile>
-    <ClCompile Include="imgui\imgui_widgets.cpp">
-      <Filter>imgui</Filter>
+    <ClCompile Include="third_party\imgui\imgui_widgets.cpp">
+      <Filter>third_party\imgui</Filter>
     </ClCompile>
-    <ClCompile Include="imgui\backends\imgui_impl_glfw.cpp">
-      <Filter>imgui</Filter>
+    <ClCompile Include="third_party\imgui\backends\imgui_impl_glfw.cpp">
+      <Filter>third_party\imgui\backends</Filter>
     </ClCompile>
-    <ClCompile Include="imgui\backends\imgui_impl_opengl3.cpp">
-      <Filter>imgui</Filter>
+    <ClCompile Include="third_party\imgui\backends\imgui_impl_opengl3.cpp">
+      <Filter>third_party\imgui\backends</Filter>
     </ClCompile>
-    <ClCompile Include="Skull.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\objects\skull\Skull.cpp">
+      <Filter>src\objects\skull</Filter>
     </ClCompile>
-    <ClCompile Include="Quadrant.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\objects\upper_shelf\Quadrant.cpp">
+      <Filter>src\objects\upper_shelf</Filter>
     </ClCompile>
-    <ClCompile Include="PolyhedralSundial.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\objects\upper_shelf\PolyhedralSundial.cpp">
+      <Filter>src\objects\upper_shelf</Filter>
     </ClCompile>
-    <ClCompile Include="CylinderDial.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\objects\upper_shelf\CylinderDial.cpp">
+      <Filter>src\objects\upper_shelf</Filter>
     </ClCompile>
-    <ClCompile Include="book.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\objects\lower_shelf\book.cpp">
+      <Filter>src\objects\lower_shelf</Filter>
     </ClCompile>
-    <ClCompile Include="pipe_bundle.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\objects\lower_shelf\pipe_bundle.cpp">
+      <Filter>src\objects\lower_shelf</Filter>
     </ClCompile>
-    <ClCompile Include="background.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\scene\background.cpp">
+      <Filter>src\scene</Filter>
     </ClCompile>
-    <ClCompile Include="texture_image.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="src\common\texture_image.cpp">
+      <Filter>src\common</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="InitShader.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\rendering\InitShader.h">
+      <Filter>src\rendering</Filter>
     </ClInclude>
-    <ClInclude Include="Geometry.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\common\Geometry.h">
+      <Filter>src\common</Filter>
     </ClInclude>
-    <ClInclude Include="ShaderProgram.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\rendering\ShaderProgram.h">
+      <Filter>src\rendering</Filter>
     </ClInclude>
-    <ClInclude Include="Primitives.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\common\Primitives.h">
+      <Filter>src\common</Filter>
     </ClInclude>
-    <ClInclude Include="Torquetum.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\objects\upper_shelf\Torquetum.h">
+      <Filter>src\objects\upper_shelf</Filter>
     </ClInclude>
-    <ClInclude Include="lute.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\objects\lower_shelf\lute.h">
+      <Filter>src\objects\lower_shelf</Filter>
     </ClInclude>
-    <ClInclude Include="CelestialGlobe.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\objects\upper_shelf\CelestialGlobe.h">
+      <Filter>src\objects\upper_shelf</Filter>
     </ClInclude>
-    <ClInclude Include="ShaderManager.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\rendering\ShaderManager.h">
+      <Filter>src\rendering</Filter>
     </ClInclude>
-    <ClInclude Include="Table.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\scene\Table.h">
+      <Filter>src\scene</Filter>
     </ClInclude>
-    <ClInclude Include="ShadowMap.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\rendering\ShadowMap.h">
+      <Filter>src\rendering</Filter>
     </ClInclude>
-    <ClInclude Include="Carpet.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\scene\Carpet.h">
+      <Filter>src\scene</Filter>
     </ClInclude>
-    <ClInclude Include="AnamorphSkull.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\objects\skull\AnamorphSkull.h">
+      <Filter>src\objects\skull</Filter>
     </ClInclude>
-    <ClInclude Include="Gallery.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\scene\Gallery.h">
+      <Filter>src\scene</Filter>
     </ClInclude>
-    <ClInclude Include="StandCamera.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\scene\StandCamera.h">
+      <Filter>src\scene</Filter>
     </ClInclude>
-    <ClInclude Include="imgui\imgui.h">
-      <Filter>imgui</Filter>
+    <ClInclude Include="third_party\imgui\imgui.h">
+      <Filter>third_party\imgui</Filter>
     </ClInclude>
-    <ClInclude Include="imgui\imconfig.h">
-      <Filter>imgui</Filter>
+    <ClInclude Include="third_party\imgui\imconfig.h">
+      <Filter>third_party\imgui</Filter>
     </ClInclude>
-    <ClInclude Include="imgui\imgui_internal.h">
-      <Filter>imgui</Filter>
+    <ClInclude Include="third_party\imgui\imgui_internal.h">
+      <Filter>third_party\imgui</Filter>
     </ClInclude>
-    <ClInclude Include="imgui\imstb_rectpack.h">
-      <Filter>imgui</Filter>
+    <ClInclude Include="third_party\imgui\imstb_rectpack.h">
+      <Filter>third_party\imgui</Filter>
     </ClInclude>
-    <ClInclude Include="imgui\imstb_textedit.h">
-      <Filter>imgui</Filter>
+    <ClInclude Include="third_party\imgui\imstb_textedit.h">
+      <Filter>third_party\imgui</Filter>
     </ClInclude>
-    <ClInclude Include="imgui\imstb_truetype.h">
-      <Filter>imgui</Filter>
+    <ClInclude Include="third_party\imgui\imstb_truetype.h">
+      <Filter>third_party\imgui</Filter>
     </ClInclude>
-    <ClInclude Include="imgui\backends\imgui_impl_glfw.h">
-      <Filter>imgui</Filter>
+    <ClInclude Include="third_party\imgui\backends\imgui_impl_glfw.h">
+      <Filter>third_party\imgui\backends</Filter>
     </ClInclude>
-    <ClInclude Include="imgui\backends\imgui_impl_opengl3.h">
-      <Filter>imgui</Filter>
+    <ClInclude Include="third_party\imgui\backends\imgui_impl_opengl3.h">
+      <Filter>third_party\imgui\backends</Filter>
     </ClInclude>
-    <ClInclude Include="imgui\backends\imgui_impl_opengl3_loader.h">
-      <Filter>imgui</Filter>
+    <ClInclude Include="third_party\imgui\backends\imgui_impl_opengl3_loader.h">
+      <Filter>third_party\imgui\backends</Filter>
     </ClInclude>
-    <ClInclude Include="Skull.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\objects\skull\Skull.h">
+      <Filter>src\objects\skull</Filter>
     </ClInclude>
-    <ClInclude Include="Quadrant.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\objects\upper_shelf\Quadrant.h">
+      <Filter>src\objects\upper_shelf</Filter>
     </ClInclude>
-    <ClInclude Include="PolyhedralSundial.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\objects\upper_shelf\PolyhedralSundial.h">
+      <Filter>src\objects\upper_shelf</Filter>
     </ClInclude>
-    <ClInclude Include="CylinderDial.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\objects\upper_shelf\CylinderDial.h">
+      <Filter>src\objects\upper_shelf</Filter>
     </ClInclude>
-    <ClInclude Include="book.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\objects\lower_shelf\book.h">
+      <Filter>src\objects\lower_shelf</Filter>
     </ClInclude>
-    <ClInclude Include="compass.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\objects\lower_shelf\compass.h">
+      <Filter>src\objects\lower_shelf</Filter>
     </ClInclude>
-    <ClInclude Include="globe.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\objects\lower_shelf\globe.h">
+      <Filter>src\objects\lower_shelf</Filter>
     </ClInclude>
-    <ClInclude Include="book_pose_data.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\objects\lower_shelf\book_pose_data.h">
+      <Filter>src\objects\lower_shelf</Filter>
     </ClInclude>
-    <ClInclude Include="pipe_bundle.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\objects\lower_shelf\pipe_bundle.h">
+      <Filter>src\objects\lower_shelf</Filter>
     </ClInclude>
-    <ClInclude Include="background.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\scene\background.h">
+      <Filter>src\scene</Filter>
     </ClInclude>
-    <ClInclude Include="texture_image.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="src\common\texture_image.h">
+      <Filter>src\common</Filter>
     </ClInclude>
-    <ClInclude Include="include\stb_image.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="third_party\include\stb_image.h">
+      <Filter>third_party\include</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <None Include="torquetum_mesh_vshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\torquetum_mesh_vshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="torquetum_mesh_fshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\torquetum_mesh_fshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="table_mesh_vshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\table_mesh_vshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="table_mesh_fshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\table_mesh_fshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="shadow_depth_vshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\shadow_depth_vshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="shadow_depth_fshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\shadow_depth_fshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="carpet_mesh_vshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\carpet_mesh_vshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="carpet_mesh_fshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\carpet_mesh_fshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="anamorph_mesh_vshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\anamorph_mesh_vshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="anamorph_mesh_fshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\anamorph_mesh_fshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="lute_mesh_vshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\lute_mesh_vshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="lute_mesh_fshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\lute_mesh_fshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="celestialglobe_mesh_vshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\celestialglobe_mesh_vshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="celestialglobe_mesh_fshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\celestialglobe_mesh_fshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="book_mesh_vshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\book_mesh_vshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="book_mesh_fshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\book_mesh_fshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="globe_mesh_vshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\globe_mesh_vshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="globe_mesh_fshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\globe_mesh_fshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="compass_mesh_vshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\compass_mesh_vshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="compass_mesh_fshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\compass_mesh_fshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="pipebundle_mesh_vshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\pipebundle_mesh_vshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="pipebundle_mesh_fshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\pipebundle_mesh_fshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="background_mesh_vshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\background_mesh_vshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="background_mesh_fshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\background_mesh_fshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="gallery_mesh_vshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\gallery_mesh_vshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="gallery_mesh_fshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\gallery_mesh_fshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="pick_vshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\pick_vshader.glsl">
+      <Filter>shaders</Filter>
     </None>
-    <None Include="pick_fshader.glsl">
-      <Filter>Shader Files</Filter>
+    <None Include="shaders\pick_fshader.glsl">
+      <Filter>shaders</Filter>
+    </None>
+    <None Include="assets\BigBookPage.png">
+      <Filter>assets</Filter>
+    </None>
+    <None Include="assets\carpet.jpg">
+      <Filter>assets</Filter>
+    </None>
+    <None Include="assets\BottomGlobe-antique.png">
+      <Filter>assets</Filter>
+    </None>
+    <None Include="assets\SmallBookPage.png">
+      <Filter>assets</Filter>
+    </None>
+    <None Include="assets\curtain_damask.png">
+      <Filter>assets</Filter>
+    </None>
+    <None Include="assets\curtain_damask.svg">
+      <Filter>assets</Filter>
+    </None>
+    <None Include="assets\marble_stains.png">
+      <Filter>assets</Filter>
     </None>
   </ItemGroup>
 </Project>
